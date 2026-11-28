@@ -108,6 +108,7 @@ class Recorded:
     dismissed: list[Outcome] = field(default_factory=list)
     for_kevin: list[Outcome] = field(default_factory=list)
     questions: list[Outcome] = field(default_factory=list)
+    not_qualified: list[Outcome] = field(default_factory=list)
     pending: list[Outcome] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
 
@@ -140,6 +141,11 @@ def record_outcomes(
                     {"url": candidate.url, "title": candidate.title, "company": candidate.company},
                 )
                 recorded.questions.append(outcome)
+            elif outcome.reason == SkipReason.NOT_QUALIFIED:
+                # Kevin reviews these. Sent as "other" so the deployed web app accepts it without an update.
+                fields["note"] = f"Pide algo que no tienes: {outcome.note}"[:500]
+                client.add_skipped(candidate.url, SkipReason.OTHER.value, **fields)
+                recorded.not_qualified.append(outcome)
             else:
                 client.add_skipped(candidate.url, (outcome.reason or SkipReason.OTHER).value, **fields)
                 recorded.for_kevin.append(outcome)

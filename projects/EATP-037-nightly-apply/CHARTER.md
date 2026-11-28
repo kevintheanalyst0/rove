@@ -4,8 +4,8 @@
 > real run ever did. Waking by timer on battery never worked (2026-11-22 to 25), but a Fingerbot pressing the power button does:
 > a full rehearsal passed on 2026-11-28 (Home Assistant press at 12:03 p. m., Windows task, `claude -p --chrome` with the screen
 > locked, phone notice, hibernate), using the functions in `rove.nightly.pc` and touching no vacancies. Details in the Vigilante
-> repo, `docs/DESPERTAR-PC.md`. To go live, with the owner's go: add a Home Assistant automation that calls `script.encender_pc`
-> at 2:55 a. m., `Enable-ScheduledTask NocturnoRove` (the registered task says `--max 8`; re-run `pc/nightly/install_task.ps1`
+> repo, `docs/DESPERTAR-PC.md`. To go live, with the owner's go: enable the Home Assistant automation that calls `script.encender_pc`
+> at 2:55 a. m. (created, disabled), `Enable-ScheduledTask NocturnoRove` (the registered task says `--max 8`; re-run `pc/nightly/install_task.ps1`
 > for 20; the owner was advised to start with about 3) and turn the switch on in Rove. Still unproven: the runner sending
 > an application by itself, and a wake after several hours of hibernation followed by the task. With the switch off the runner
 > sends no notice. It depends on an active Claude subscription (`claude -p --chrome` and the usage endpoint in `read_quota.ps1`).
@@ -104,6 +104,11 @@ Rove has no place to park vacancies that need Kevin (captcha, account, unknown q
    because Kevin must act (CURP, unanswerable question) stay visible. Verified 2026-11-22: the POST
    works from the PC over Tailscale with no `Origin` header, and the inbox count dropped as expected.
 
+10. **Judge the full posting** (2026-11-28): skip as `not_qualified` only what the text clearly rules out (not remote,
+   advanced English, another field, or a central mandatory requirement the owner lacks); in doubt, apply. Title, seniority
+   and pay are never reasons. Neither are certifications, a professional licence or a specific degree, even marked as
+   mandatory (owner's decision, 2026-11-28); forms are still answered truthfully.
+
 ## Quota guard
 - Read usage from `GET https://api.anthropic.com/api/oauth/usage` with the token the
   local `claude` CLI already caches (same call Pulse makes; Notion's laptop page
@@ -112,7 +117,8 @@ Rove has no place to park vacancies that need Kevin (captcha, account, unknown q
 - Before **each batch**: stop **starting** new vacancies when the 5-hour session
   reaches **90 %** (finish the current one), and do not run at all when the weekly
   figure is above the **weekly cap (default 70 %, configurable)**.
-- If usage cannot be read: **do not run**, notify Kevin (fail closed).
+- If usage cannot be read: **do not run**, notify Kevin (fail closed). Exception (2026-11-28): a rate limit (429) that
+  does not clear runs a night capped at 3 vacancies.
 - Verified read, 2026-11-22 6:28 p. m. Mexico time: session 45 %, weekly 45 %; weekly
   reset Tue 2026-11-24 21:00 UTC (3:00 p. m. Mexico). Kevin's own framing: one or two
   5-hour windows per night is fine; weekly quota is routinely under-used.

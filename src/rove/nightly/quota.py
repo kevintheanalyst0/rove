@@ -3,7 +3,9 @@
 The number comes from the same free "how much have I used" endpoint Pulse
 reads (`api.anthropic.com/api/oauth/usage`), through `pc/nightly/read_quota.ps1`
 on Kevin's Windows side — it spends no tokens and never refreshes the login.
-The runner **fails closed**: an unreadable quota means it does not run.
+The runner **fails closed**: an unreadable quota means it does not run. One exception (2026-11-28): the
+endpoint answering "too many requests" (Pulse reads it every few minutes too) yields a `limited` quota,
+and the runner does a small, fixed-size night instead of nothing.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ class Quota:
     weekly_pct: float
     session_resets_at: str | None = None
     weekly_resets_at: str | None = None
+    limited: bool = False  # not a reading: the endpoint rate-limited us, the percentages mean nothing
 
 
 def parse_quota_error(text: str) -> tuple[int, int]:

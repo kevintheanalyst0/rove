@@ -7,6 +7,8 @@ contract at the end is what `outcomes.parse_batch_result` reads.
 
 from __future__ import annotations
 
+from typing import Any
+
 from rove.nightly.selector import Candidate
 
 RULES = """\
@@ -22,25 +24,43 @@ REGLAS (no negociables):
 9. No toques el CV de Kevin ni su perfil. No cambies ajustes de ninguna cuenta. No hagas nada que no esté en este guion.
 10. Abre cada vacante en una pestaña nueva y ciérrala al terminar. Al final no dejes pestañas tuyas abiertas.
 11. Si el sitio indica que ya te postulaste antes a esa vacante, repórtala como "applied" con esa frase en "evidence".
+12. ANTES de aplicar lee la descripción completa y juzga por lo que se hace a diario, nunca solo por el título. Salta con reason "not_qualified" ÚNICAMENTE si el texto lo deja claro: (a) no es remota (híbrida o presencial; una visita rara, como un día al mes, sí se acepta); (b) exige inglés avanzado, fluido, nativo o bilingüe; (c) el trabajo real es de otro campo: programación/desarrollo de software, DevOps, DBA, servidores/Linux, redes, ciberseguridad, QA, diseño, ventas, mercadotecnia, contabilidad/finanzas, RH, atención a clientes, legal, salud, docencia o periodismo; (d) exige como obligatorio algo central que no está en su perfil (por ejemplo, años de experiencia en una tecnología que no maneja). En "note" cita la frase de la vacante que lo exige.
+13. En caso de duda, APLICA. Cumplir cerca de la mitad de los requisitos basta; otra herramienta para el mismo trabajo cuenta; el nivel (junior o senior) y el sueldo nunca son motivo para saltarla. Tampoco que pida certificaciones, cédula o un título concreto, aunque diga "indispensable" (muchas empresas no lo exigen de verdad); en el formulario sigue valiendo la regla 4: no inventes que los tiene.
 """
 
 OUTPUT = """\
 FORMATO DE RESPUESTA: al final, un solo bloque ```json con una entrada por vacante, en el mismo orden:
 {"outcomes": [
   {"url": "<la url exacta>", "status": "applied", "evidence": "<texto de la confirmación>"},
-  {"url": "...", "status": "skipped", "reason": "<captcha|account_required|government_id|pending_question|employment_question|suspected_scam|residence_requirement|offer_gone|other>", "question": "<solo si pending_question>", "language": "es|en", "note": "<una frase>"},
+  {"url": "...", "status": "skipped", "reason": "<captcha|account_required|government_id|pending_question|employment_question|suspected_scam|residence_requirement|offer_gone|not_qualified|other>", "question": "<solo si pending_question>", "language": "es|en", "note": "<una frase>"},
   {"url": "...", "status": "pending", "note": "<por qué no la terminaste>"}
 ]}
 Si no pudiste terminar una vacante por tiempo o por un error, ponla como "pending". No agregues vacantes que no te di.
 """
 
 
-def build_batch_prompt(candidates: list[Candidate], answers_text: str) -> str:
+def render_profile(profile: dict[str, Any]) -> str:
+    """The part of `profile.toml` a batch needs to judge a posting. No contact data."""
+    lines = [f"- {label}: {profile[key]}" for key, label in
+             (("current_role", "puesto más reciente"), ("background", "formación"), ("english_level", "inglés"))
+             if profile.get(key)]
+    skills = profile.get("skills", {})
+    if isinstance(skills, dict):
+        known = [str(item) for group in skills.values() if isinstance(group, list) for item in group]
+        if known:
+            lines.append("- maneja: " + ", ".join(known))
+    roles = profile.get("target_roles")
+    if isinstance(roles, list) and roles:
+        lines.append("- busca (o parecidos): " + ", ".join(map(str, roles)))
+    return "PERFIL DE KEVIN (para la regla 12):\n" + "\n".join(lines) if lines else ""
+
+
+def build_batch_prompt(candidates: list[Candidate], answers_text: str, profile_text: str = "") -> str:
     listing = "\n".join(
         f"{index}. {c.title} — {c.company} ({c.source})\n   {c.url}" for index, c in enumerate(candidates, start=1)
     )
     return (
         "Eres el asistente que aplica a vacantes por Kevin Castillo usando su Chrome, ya con sesión iniciada. "
         "Aplica a las vacantes de la lista, una por una, siguiendo las reglas.\n\n"
-        f"{RULES}\n{answers_text}\n\nVACANTES:\n{listing}\n\n{OUTPUT}"
+        f"{RULES}\n{profile_text}\n\n{answers_text}\n\nVACANTES:\n{listing}\n\n{OUTPUT}"
     )

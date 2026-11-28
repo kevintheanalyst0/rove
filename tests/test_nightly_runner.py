@@ -14,6 +14,7 @@ import pytest
 
 from rove.nightly import pc, prompt
 from rove.nightly.client import RoveClient
+from rove.nightly.prompt import render_profile
 from rove.nightly.quota import Quota, parse_quota
 from rove.nightly.runner import ClaudeResult, Ports, RunConfig, build_summary, may_start_batch, run_night
 
@@ -411,7 +412,7 @@ def test_read_quota_waits_out_a_429_then_succeeds(monkeypatch):
 def test_read_quota_gives_up_on_a_very_long_rate_limit_and_after_the_last_try(monkeypatch):
     monkeypatch.setattr(pc, "_run_ps", lambda *a, **k: _ps_result('{"ok":false,"status":429,"retry_after":3000}'))
     slept = []
-    assert pc.read_quota(sleep=slept.append) is None and slept == []
+    assert pc.read_quota(sleep=slept.append) == Quota(0.0, 0.0, limited=True) and slept == []
     monkeypatch.setattr(pc, "_run_ps", lambda *a, **k: _ps_result("garbage"))
     assert pc.read_quota(sleep=slept.append) is None and slept == [15, 15]
 
@@ -606,3 +607,52 @@ def test_ensure_claude_app_never_crashes_the_night_and_matches_the_packaged_app_
 
 def test_real_ports_wire_ensure_claude_app():
     assert pc.real_ports(dry_run=False, cfg=RunConfig()).ensure_claude_app is pc.ensure_claude_app
+
+
+# ------------------------------------------- rate-limited quota: small night ---
+
+
+def test_a_rate_limited_quota_runs_a_small_night_without_asking_again(tmp_path):
+    h = Harness(tmp_path, FakeRove(jobs=list("abcdefgh")), quotas=[Quota(0, 0, limited=True)], claude=_all_applied)
+    reads = []
+    original = h.ports.read_quota
+    h.ports.read_quota = lambda: reads.append(1) or original()
+    report = run_night(h.ports, RunConfig(batch_size=2, limited_quota_max=3))
+    assert report.status == "ran" and report.attempted == 3 and len(reads) == 1
+    assert "tope reducido" in report.summary and "ventana" not in report.summary
+
+
+def test_a_rate_limit_halfway_stops_a_normal_night(tmp_path):
+    h = Harness(tmp_path, FakeRove(jobs=list("abcdef")), quotas=[OK_QUOTA, Quota(0, 0, limited=True)], claude=_all_applied)
+    report = run_night(h.ports, RunConfig(batch_size=2))
+    assert report.attempted == 2 and "cuota" in report.stop_reason and report.quota_end == OK_QUOTA
+
+
+# ------------------------------------------ judged on the full description ---
+
+
+def test_a_vacancy_kevin_is_not_qualified_for_goes_to_his_list_with_the_reason(tmp_path):
+    def claude(text, _n):
+        url = next(line.strip() for line in text.splitlines() if line.strip().startswith("https://jobs.test/"))
+        outcome = {"url": url, "status": "skipped", "reason": "not_qualified", "note": "pide 5 años de .NET"}
+        return ClaudeResult(ok=True, text=json.dumps({"outcomes": [outcome]}))
+
+    rove = FakeRove(jobs=["a"])
+    sent = []
+    h = Harness(tmp_path, rove, quotas=[OK_QUOTA], claude=claude)
+    h.ports.client.add_skipped = lambda url, reason, **fields: sent.append((reason, fields["note"]))
+    report = run_night(h.ports)
+    assert sent == [("other", "Pide algo que no tienes: pide 5 años de .NET")]
+    assert report.not_qualified == 1 and report.for_kevin == 0 and "algo que no tienes" in report.summary
+
+
+def test_the_batch_prompt_carries_the_profile_without_contact_data_and_the_rules(tmp_path):
+    profile = {"current_role": "Planner", "english_level": "B2", "skills": {"data": ["SQL", "Power BI"]},
+               "application": {"phone": "+52 000", "email": "a@b.c"}}
+    h = Harness(tmp_path, FakeRove(jobs=["a"]), quotas=[OK_QUOTA], claude=_all_applied)
+    h.ports.candidate_profile = lambda: render_profile(profile)
+    run_night(h.ports)
+    prompt = h.prompts[0]
+    assert "SQL, Power BI" in prompt and "not_qualified" in prompt and "En caso de duda, APLICA" in prompt
+    assert "+52 000" not in prompt and "a@b.c" not in prompt
+

@@ -28,6 +28,7 @@ class SkipReason(str, Enum):
     SUSPECTED_SCAM = "suspected_scam"
     RESIDENCE_REQUIREMENT = "residence_requirement"
     OFFER_GONE = "offer_gone"
+    NOT_QUALIFIED = "not_qualified"  # the full posting asks for something Kevin clearly lacks
     OTHER = "other"
 
 

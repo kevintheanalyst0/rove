@@ -18,7 +18,7 @@ import contextlib
 import json
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, ContextManager
@@ -44,6 +44,7 @@ class RunConfig:
     mass_threshold: int = selector.MASS_POSTER_THRESHOLD
     max_consecutive_failures: int = 2
     min_idle_minutes: float = 10.0
+    limited_quota_max: int = 3  # vacancies for a night whose usage could not be read (rate limit)
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,8 @@ class Ports:
     keep_awake: Callable[[], ContextManager[None]]
     hibernate_if_idle: Callable[[], bool]
     applicant_answers: Callable[[], dict[str, Any]]
+    # Who Kevin is, so a batch can tell a vacancy that asks for something he does not have.
+    candidate_profile: Callable[[], str] = lambda: ""
     # Make sure Chrome (with Kevin's Claude extension) is running before a batch needs it.
     ensure_chrome: Callable[[], None] = lambda: None
     # Same idea for the Claude desktop app (Kevin: keep it open "por si acaso").
@@ -81,6 +84,7 @@ class RunReport:
     dismissed: int = 0
     for_kevin: int = 0
     questions: int = 0
+    not_qualified: int = 0
     pending: int = 0
     batches: int = 0
     failures: int = 0
@@ -150,7 +154,11 @@ def build_summary(report: RunReport) -> str:
     if report.pending:
         parts.append(f"{report.pending} sin terminar")
     text = "Corrida nocturna: " + " · ".join(parts) + "."
-    if report.quota_start and report.quota_end:
+    if report.not_qualified:
+        text += f" {report.not_qualified} pedían algo que no tienes."
+    if report.quota_start and report.quota_start.limited:
+        text += " No pude leer tu cuota (demasiadas consultas): corrí con tope reducido."
+    elif report.quota_start and report.quota_end:
         text += (
             f" Cuota: ventana {report.quota_start.session_pct:g}→{report.quota_end.session_pct:g} %,"
             f" semanal {report.quota_start.weekly_pct:g}→{report.quota_end.weekly_pct:g} %."
@@ -200,6 +208,7 @@ def _run_batches(ports: Ports, cfg: RunConfig, weekly_cap: float, quota: Quota) 
         return RunReport(status="nothing_to_do", quota_start=quota, quota_end=quota)
 
     answers_text = answers_mod.render_for_prompt(ports.applicant_answers(), learned)
+    profile_text = ports.candidate_profile()
     by_url = {c.url: c for c in candidates}
     queue = list(candidates)
     consecutive_failures = 0
@@ -208,8 +217,9 @@ def _run_batches(ports: Ports, cfg: RunConfig, weekly_cap: float, quota: Quota) 
     while queue and report.attempted < cfg.max_per_night:
         # The usage endpoint rate-limits: reuse the preflight reading for the first batch
         # (it was taken seconds ago) and only read again between batches.
-        current = quota if report.batches == 0 else ports.read_quota()
-        if current is None:
+        # a rate-limited night does not ask again: it already runs under the small fixed cap
+        current = quota if report.batches == 0 or quota.limited else ports.read_quota()
+        if current is None or (current.limited and not quota.limited):
             report.stop_reason = "no pude leer la cuota a mitad de la corrida"
             break
         report.quota_end = current
@@ -223,7 +233,7 @@ def _run_batches(ports: Ports, cfg: RunConfig, weekly_cap: float, quota: Quota) 
         report.attempted += len(batch)
 
         try:
-            result = ports.run_claude(build_batch_prompt(batch, answers_text))
+            result = ports.run_claude(build_batch_prompt(batch, answers_text, profile_text))
         except Exception as exc:  # a crashing port must not lose the night
             result = ClaudeResult(ok=False, error=f"{type(exc).__name__}: {exc}")
         outcomes = parse_batch_result(result.text, [c.url for c in batch])
@@ -243,6 +253,7 @@ def _run_batches(ports: Ports, cfg: RunConfig, weekly_cap: float, quota: Quota) 
                 report.dismissed += len(salvaged.dismissed)
                 report.for_kevin += len(salvaged.for_kevin)
                 report.questions += len(salvaged.questions)
+                report.not_qualified += len(salvaged.not_qualified)
                 report.errors += salvaged.errors
             report.pending += len(batch) - len(salvage)
             if consecutive_failures >= cfg.max_consecutive_failures:
@@ -257,6 +268,7 @@ def _run_batches(ports: Ports, cfg: RunConfig, weekly_cap: float, quota: Quota) 
         report.dismissed += len(recorded.dismissed)
         report.for_kevin += len(recorded.for_kevin)
         report.questions += len(recorded.questions)
+        report.not_qualified += len(recorded.not_qualified)
         report.pending += len(recorded.pending)
         report.errors += recorded.errors
 
@@ -266,8 +278,8 @@ def _run_batches(ports: Ports, cfg: RunConfig, weekly_cap: float, quota: Quota) 
             if report.attempted >= cfg.max_per_night
             else "se acabaron las vacantes elegibles"
         )
-    final = ports.read_quota()
-    if final is not None:
+    final = None if quota.limited else ports.read_quota()
+    if final is not None and not final.limited:
         report.quota_end = final
     return report
 
@@ -296,6 +308,9 @@ def _run_night(ports: Ports, cfg: RunConfig) -> RunReport:
     if not allowed:
         ports.notify("Corrida nocturna", f"No corrí: {why}.")
         return RunReport(status="weekly_cap", detail=why, quota_start=quota, quota_end=quota)
+
+    if quota.limited:
+        cfg = replace(cfg, max_per_night=min(cfg.max_per_night, cfg.limited_quota_max))
 
     # 3. The work, with the PC held awake.
     with ports.keep_awake():

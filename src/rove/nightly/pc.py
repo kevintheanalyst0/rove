@@ -18,6 +18,7 @@ import shlex
 import subprocess
 import tempfile
 import time
+import tomllib
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ import httpx
 from rove import config
 from rove.nightly import answers as answers_mod
 from rove.nightly.client import RoveClient
+from rove.nightly.prompt import render_profile
 from rove.nightly.quota import Quota, parse_quota, parse_quota_error
 from rove.nightly.runner import ClaudeResult, Ports, RunConfig
 
@@ -65,7 +67,9 @@ MAX_RETRY_AFTER = 330  # seconds; longer than this and waiting is not worth it
 
 def read_quota(*, attempts: int = 3, sleep: Callable[[float], None] = time.sleep) -> Quota | None:
     """Read the usage, retrying a rate limit (HTTP 429 asks to wait `Retry-After`
-    seconds) or a blip a few times. Still fails closed: `None` after the last try."""
+    seconds) or a blip a few times. A rate limit that will not clear gives a `limited`
+    quota (the runner caps the night); anything else fails closed with `None`."""
+    status = 0
     for attempt in range(attempts):
         try:
             completed = _run_ps(PC_SCRIPTS / "read_quota.ps1", timeout=45)
@@ -80,10 +84,10 @@ def read_quota(*, attempts: int = 3, sleep: Callable[[float], None] = time.sleep
         if status == 429 and retry_after <= MAX_RETRY_AFTER:
             sleep(retry_after + 3)
         elif status == 429:
-            return None
+            break
         else:
             sleep(15)
-    return None
+    return Quota(0.0, 0.0, limited=True) if status == 429 else None
 
 
 # --- Claude -----------------------------------------------------------------
@@ -321,6 +325,19 @@ def hibernate_if_idle(min_idle_minutes: float = 10.0) -> bool:
     return True
 
 
+def _load_profile() -> dict[str, Any]:
+    try:
+        with config.PROFILE_FILE.open("rb") as handle:
+            return tomllib.load(handle)
+    except (OSError, tomllib.TOMLDecodeError):
+        logger.warning("no pude leer profile.toml: el lote juzgará solo con las reglas")
+        return {}
+
+
+def _candidate_profile() -> str:
+    return render_profile(_load_profile())
+
+
 # --- assembly ----------------------------------------------------------------
 
 
@@ -353,6 +370,7 @@ def real_ports(*, dry_run: bool, cfg: RunConfig) -> Ports:
             notify=notify,
             keep_awake=keep_awake,
             hibernate_if_idle=lambda: hibernate_if_idle(cfg.min_idle_minutes),
+            candidate_profile=_candidate_profile,
             applicant_answers=answers_mod.load_applicant_answers,
             ensure_chrome=ensure_chrome,
             ensure_claude_app=ensure_claude_app,
@@ -370,6 +388,7 @@ def real_ports(*, dry_run: bool, cfg: RunConfig) -> Ports:
         notify=lambda title, message: print(f"[dry-run] aviso: {title} — {message}"),
         keep_awake=contextlib.nullcontext,
         hibernate_if_idle=lambda: False,
+        candidate_profile=_candidate_profile,
         applicant_answers=answers_mod.load_applicant_answers,
         progress_dir=Path(tempfile.mkdtemp(prefix="rove-nightly-dry-")),
     )

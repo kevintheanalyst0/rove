@@ -69,3 +69,14 @@ Still paused until the wake-by-finger chain is tested end to end.
 
 2026-11-28 (midday): the wake-by-finger rehearsal passed end to end (see CHARTER status). Phone notices now go through the
 Vigilante's single notice script. Still paused: going live needs the owner's go.
+
+2026-11-28 (evening), before going live, with the owner's go (nothing submitted, switch and task still off):
+- Quota: the usage endpoint answered 429 with a ~50 min wait, so the run would not have happened. A persistent rate limit
+  now gives a small night (`limited_quota_max` = 3, no further reads); any other read failure still fails closed.
+- Selection quality: each batch now reads the full posting and skips only what it clearly cannot be (rules 12-13, profile
+  without contact data in the prompt); in doubt it applies. Those go to the skipped list as "other" with the reason, so
+  the VM needs no redeploy.
+- Home Assistant automation for 2:55 a. m. created in the Vigilante repo (`--solo-nocturno`), left disabled.
+- Pending: supervised real run (1-3 applications), then enable the automation, `NocturnoRove` (with `--max 3` the first
+  night) and the switch.
+
