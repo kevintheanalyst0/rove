@@ -66,3 +66,6 @@ Kevin's go; verified over Tailscale. Next: Phase 2, the PC-side runner.
 2026-11-28: the PC can now be powered on with a Fingerbot (Vigilante repo). The runner no longer hibernates while
 Kevin is working through Claude (a conversation in the last 15 min, its own batches excluded, or a command running).
 Still paused until the wake-by-finger chain is tested end to end.
+
+2026-11-28 (midday): the wake-by-finger rehearsal passed end to end (see CHARTER status). Phone notices now go through the
+Vigilante's single notice script. Still paused: going live needs the owner's go.
