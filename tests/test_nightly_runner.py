@@ -327,7 +327,7 @@ def test_prompt_carries_the_rules_the_vacancies_and_the_approved_answers():
         [Candidate("s", "https://jobs.test/a", "Analista", "Acme", "occ", "B", 70, 1)], "english_level: B2"
     )
     for needle in ("captcha", "CURP", "Telegram", "contraseñas", "pending_question", "https://jobs.test/a",
-                   "english_level: B2", "```json", "ya te postulaste"):
+                   "english_level: B2", "```json", "ya te postulaste", "alertas de empleo"):
         assert needle in text
 
 

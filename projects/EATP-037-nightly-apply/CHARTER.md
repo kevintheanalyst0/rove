@@ -117,6 +117,9 @@ Rove has no place to park vacancies that need Kevin (captcha, account, unknown q
    exception to rule 3 / "do not touch the CV"). Captcha -> skipped list, never solved. History in
    `data/nightly/indeed_history.jsonl`. Indeed forbids automated applications and may restrict the account.
 
+13. **No job alerts** (owner, 2026-11-29): the run never turns on alerts or offer emails. Computrabajo saves one on
+    its own when an application is confirmed, so the session deletes it before finishing.
+
 ## Quota guard
 - Read usage from `GET https://api.anthropic.com/api/oauth/usage` with the token the
   local `claude` CLI already caches (same call Pulse makes; Notion's laptop page

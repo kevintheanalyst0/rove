@@ -28,6 +28,7 @@ REGLAS (no negociables):
 13. En caso de duda, APLICA. Cumplir cerca de la mitad de los requisitos basta; otra herramienta para el mismo trabajo cuenta; el nivel (junior o senior) y el sueldo nunca son motivo para saltarla. Tampoco que pida certificaciones, cédula o un título concreto, aunque diga "indispensable" (muchas empresas no lo exigen de verdad); en el formulario sigue valiendo la regla 4: no inventes que los tiene.
 14. Si el formulario exige aceptar términos, una política de privacidad o cualquier consentimiento que tengas que marcar: no lo marques; salta con reason "other" y en "note" escribe "Pide aceptar términos" y de quién. Kevin lo decide.
 15. "pending" es solo para falta de tiempo o un error. Si falta un dato para contestar con verdad, usa "pending_question". Al cerrar una pestaña tuya con un formulario sin enviar, si el navegador pide confirmar la salida, ciérrala de forma forzada: no dejes pestañas abiertas.
+16. Kevin no quiere alertas de empleo ni correos de ofertas: no actives ninguna y desmarca las casillas de avisos. Computrabajo guarda una alerta sola al confirmar la postulación ("Avísame si hay nuevas ofertas" / "Alerta guardada"): desmárcala y, antes de terminar, entra a https://candidato.mx.computrabajo.com/candidate/alerts y elimina todas (botón de eliminar y confirmar). Es la única excepción a la regla 9.
 """
 
 OUTPUT = """\
