@@ -1,7 +1,7 @@
 """Which inbox vacancies the nightly runner should try, in what order (EATP-037).
 
-Rules come from Kevin: only sources whose application flow works in his real
-Chrome (OCC, Computrabajo), nothing in the categories he excluded, nothing from
+Rules come from Kevin: the portals where his real Chrome is signed in (OCC,
+Computrabajo) first, then the remote boards (added 2026-11-29), nothing in the categories he excluded, nothing from
 companies that mass-post (his "traps to harvest data" rule), nothing already
 sitting on his skipped list, and no grade-D matches (they would burn quota on
 roles that do not fit). Vacancies whose pending question he has since answered
@@ -16,7 +16,11 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-SUPPORTED_SOURCES = frozenset({"occ", "computrabajo"})
+PORTAL_SOURCES = frozenset({"occ", "computrabajo"})
+# Their postings are applied to on the employer's own site. Greenhouse and Lever stay out: Rove's
+# server already applies to those.
+REMOTE_BOARD_SOURCES = frozenset({"himalayas", "weremoto", "remotojob", "wwr", "remotive", "remoteok"})
+SUPPORTED_SOURCES = PORTAL_SOURCES | REMOTE_BOARD_SOURCES
 GRADE_RANK = {"A+": 0, "A": 1, "B": 2, "C": 3, "D": 4}
 MIN_GRADE = "C"
 MASS_POSTER_THRESHOLD = 5
@@ -62,7 +66,7 @@ def candidates_from_inbox(
     exclude_urls: frozenset[str] | set[str] = frozenset(),
     retry_urls: list[str] | tuple[str, ...] = (),
 ) -> list[Candidate]:
-    """Eligible vacancies, best first (retries, then score, then freshest)."""
+    """Eligible vacancies, best first (retries, then signed-in portals, then score, then freshest)."""
     items = [item for bucket in inbox.get("buckets", {}).values() for item in bucket]
     per_company = Counter(_company_key(item["scored"]["job"].get("company", "")) for item in items)
     limit = GRADE_RANK[min_grade]
@@ -97,8 +101,9 @@ def candidates_from_inbox(
             )
         )
 
-    def order(candidate: Candidate) -> tuple[int, int, int]:
+    def order(candidate: Candidate) -> tuple[int, bool, int, int]:
         is_retry = 0 if candidate.url in retry_rank else 1
-        return (is_retry, -candidate.score, candidate.days_old if candidate.days_old is not None else 999)
+        age = candidate.days_old if candidate.days_old is not None else 999
+        return (is_retry, candidate.source in REMOTE_BOARD_SOURCES, -candidate.score, age)
 
     return sorted(picked, key=order)

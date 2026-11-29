@@ -20,6 +20,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from itertools import takewhile
 from pathlib import Path
 from typing import Any, ContextManager
 
@@ -30,7 +31,7 @@ from rove.nightly import answers as answers_mod
 from rove.nightly import indeed, selector
 from rove.nightly.client import RoveClient
 from rove.nightly.outcomes import Outcome, Recorded, parse_batch_result, record_outcomes
-from rove.nightly.prompt import build_batch_prompt
+from rove.nightly.prompt import build_batch_prompt, remote_board_rules
 from rove.nightly.quota import Quota
 
 logger = logging.getLogger("rove.nightly.runner")
@@ -40,6 +41,7 @@ logger = logging.getLogger("rove.nightly.runner")
 class RunConfig:
     max_per_night: int = 20
     batch_size: int = 4
+    remote_batch: int = 2  # a remote-board application is longer, and a session out of turns reports nothing
     session_stop_pct: float = 90.0
     mass_threshold: int = selector.MASS_POSTER_THRESHOLD
     max_consecutive_failures: int = 2
@@ -73,8 +75,10 @@ class Ports:
     ensure_chrome: Callable[[], None] = lambda: None
     # Same idea for the Claude desktop app (Kevin: keep it open "por si acaso").
     ensure_claude_app: Callable[[], None] = lambda: None
-    # The CV files an Indeed batch may attach, {"es": path, "en": path}; empty -> Indeed is not tried.
+    # The CV files a batch may attach, {"es": path, "en": path}; empty -> Indeed and the remote boards are not tried.
     indeed_cvs: Callable[[], dict[str, str]] = dict
+    # {"email": ..., "phone": ...} for application forms on pages without Kevin's session.
+    contact: Callable[[], dict[str, str]] = dict
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
     progress_dir: Path = field(default_factory=lambda: config.NIGHTLY_PROGRESS_DIR)
 
@@ -90,6 +94,7 @@ class RunReport:
     questions: int = 0
     not_qualified: int = 0
     indeed_applied: int = 0
+    indeed_blocked: bool = False  # an anti-robot check kept Indeed from being used
     pending: int = 0
     batches: int = 0
     failures: int = 0
@@ -173,6 +178,8 @@ def build_summary(report: RunReport) -> str:
         )
     if report.stop_reason:
         text += f" Paré: {report.stop_reason}."
+    if report.indeed_blocked:
+        text += " Indeed pidió verificación anti-robot y ahí lo dejé; suele quitarse sola."
     if report.errors:
         text += f" Con {len(report.errors)} error(es) al anotar en Rove."
     return text
@@ -206,8 +213,13 @@ def _run_batches(ports: Ports, cfg: RunConfig, weekly_cap: float, quota: Quota) 
         skipped_urls = skipped_urls | ports.client.get_open_question_urls()
 
     progress = _progress_path(ports)
+    cvs = ports.indeed_cvs()
+    contact = ports.contact()
+    # A remote-board form needs the CV file and a way to reach Kevin: without them, only the portals.
+    can_apply_remote = {"es", "en"} <= cvs.keys() and bool(contact.get("email"))
     candidates = selector.candidates_from_inbox(
         inbox,
+        sources=selector.SUPPORTED_SOURCES if can_apply_remote else selector.PORTAL_SOURCES,
         mass_threshold=cfg.mass_threshold,
         exclude_urls=skipped_urls | _processed_tonight(progress),
         retry_urls=retry_urls,
@@ -235,13 +247,17 @@ def _run_batches(ports: Ports, cfg: RunConfig, weekly_cap: float, quota: Quota) 
         if not allowed:
             report.stop_reason = why
             break
-        size = min(cfg.batch_size, cfg.max_per_night - report.attempted, len(queue))
-        batch, queue = queue[:size], queue[size:]
+        remote = queue[0].source in selector.REMOTE_BOARD_SOURCES
+        size = min(cfg.remote_batch if remote else cfg.batch_size, cfg.max_per_night - report.attempted)
+        # a batch is all portals or all remote boards: they follow different rules
+        batch = list(takewhile(lambda c: (c.source in selector.REMOTE_BOARD_SOURCES) == remote, queue[:size]))
+        queue = queue[len(batch):]
+        extra_rules = remote_board_rules(cvs, contact) if remote else ""
         report.batches += 1
         report.attempted += len(batch)
 
         try:
-            result = ports.run_claude(build_batch_prompt(batch, answers_text, profile_text))
+            result = ports.run_claude(build_batch_prompt(batch, answers_text, profile_text, extra_rules))
         except Exception as exc:  # a crashing port must not lose the night
             result = ClaudeResult(ok=False, error=f"{type(exc).__name__}: {exc}")
         outcomes = parse_batch_result(result.text, [c.url for c in batch])
@@ -340,11 +356,13 @@ def _run_indeed(ports: Ports, cfg: RunConfig, weekly_cap: float, report: RunRepo
         report.not_qualified += len(recorded.not_qualified)
         report.pending += len(recorded.pending)
         report.errors += recorded.errors
+        if indeed.blocked_by_captcha(result.text):
+            report.indeed_blocked = True
         final = ports.read_quota()
         if final is None or final.limited:
             break
         report.quota_end = final
-        if not result.ok or not entries or remaining <= 0 or not may_start_batch(final, weekly_cap, cfg)[0]:
+        if report.indeed_blocked or not result.ok or not entries or remaining <= 0 or not may_start_batch(final, weekly_cap, cfg)[0]:
             break
     return report
 

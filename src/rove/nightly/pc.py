@@ -91,6 +91,26 @@ def read_quota(*, attempts: int = 3, sleep: Callable[[float], None] = time.sleep
     return Quota(0.0, 0.0, limited=True) if status == 429 else None
 
 
+QUOTA_REUSE_SECONDS = 240
+
+
+def reuse_recent(
+    reader: Callable[[], Quota | None], ttl: float = QUOTA_REUSE_SECONDS, clock: Callable[[], float] = time.monotonic
+) -> Callable[[], Quota | None]:
+    """The usage endpoint rate-limits, and short batches ask every minute or so: a good reading is
+    reused for a few minutes. A failed or limited one is never kept."""
+    last: list[tuple[float, Quota]] = []
+
+    def read() -> Quota | None:
+        if last and clock() - last[0][0] < ttl:
+            return last[0][1]
+        reading = reader()
+        last[:] = [(clock(), reading)] if reading is not None and not reading.limited else []
+        return reading
+
+    return read
+
+
 # --- Claude -----------------------------------------------------------------
 
 
@@ -366,6 +386,11 @@ def _candidate_profile() -> str:
     return "\n\n".join(part for part in (render_profile(profile), facts) if part)
 
 
+def _contact() -> dict[str, str]:
+    application = _load_profile().get("application", {})
+    return {key: str(application[key]) for key in ("email", "phone") if application.get(key)}
+
+
 # --- assembly ----------------------------------------------------------------
 
 
@@ -396,13 +421,14 @@ def real_ports(*, dry_run: bool, cfg: RunConfig) -> Ports:
     if not dry_run:
         return Ports(
             client=RoveClient(),
-            read_quota=read_quota,
+            read_quota=reuse_recent(read_quota),
             run_claude=run_claude,
             notify=notify,
             keep_awake=keep_awake,
             hibernate_if_idle=lambda: hibernate_if_idle(cfg.min_idle_minutes),
             candidate_profile=_candidate_profile,
             indeed_cvs=prepare_indeed_cvs,
+            contact=_contact,
             applicant_answers=answers_mod.load_applicant_answers,
             ensure_chrome=ensure_chrome,
             ensure_claude_app=ensure_claude_app,
@@ -410,7 +436,8 @@ def real_ports(*, dry_run: bool, cfg: RunConfig) -> Ports:
 
     def fake_claude(prompt: str) -> ClaudeResult:
         print(f"[dry-run] prompt de {len(prompt)} caracteres, no se llama a Claude")
-        print(prompt[prompt.index("VACANTES:") : prompt.index("FORMATO DE RESPUESTA")])
+        if "VACANTES:" in prompt:
+            print(prompt[prompt.index("VACANTES:") : prompt.index("FORMATO DE RESPUESTA")])
         return ClaudeResult(ok=True, text='{"outcomes": []}')
 
     return Ports(
@@ -421,6 +448,8 @@ def real_ports(*, dry_run: bool, cfg: RunConfig) -> Ports:
         keep_awake=contextlib.nullcontext,
         hibernate_if_idle=lambda: False,
         candidate_profile=_candidate_profile,
+        indeed_cvs=prepare_indeed_cvs,
+        contact=_contact,
         applicant_answers=answers_mod.load_applicant_answers,
         progress_dir=Path(tempfile.mkdtemp(prefix="rove-nightly-dry-")),
     )

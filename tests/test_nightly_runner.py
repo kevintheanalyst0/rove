@@ -327,7 +327,7 @@ def test_prompt_carries_the_rules_the_vacancies_and_the_approved_answers():
         [Candidate("s", "https://jobs.test/a", "Analista", "Acme", "occ", "B", 70, 1)], "english_level: B2"
     )
     for needle in ("captcha", "CURP", "Telegram", "contraseñas", "pending_question", "https://jobs.test/a",
-                   "english_level: B2", "```json", "ya te postulaste", "alertas de empleo"):
+                   "english_level: B2", "```json", "ya te postulaste", "alertas de empleo", "no relacionen"):
         assert needle in text
 
 
@@ -416,6 +416,18 @@ def test_read_quota_gives_up_on_a_very_long_rate_limit_and_after_the_last_try(mo
     assert pc.read_quota(sleep=slept.append) == Quota(0.0, 0.0, limited=True) and slept == []
     monkeypatch.setattr(pc, "_run_ps", lambda *a, **k: _ps_result("garbage"))
     assert pc.read_quota(sleep=slept.append) is None and slept == [15, 15]
+
+
+def test_a_good_quota_reading_is_reused_for_a_while_and_a_bad_one_is_not():
+    readings = [None, Quota(10, 20), Quota(30, 40)]
+    now = [0.0]
+    read = pc.reuse_recent(lambda: readings.pop(0), ttl=240, clock=lambda: now[0])
+    assert read() is None
+    assert read() == Quota(10, 20)
+    now[0] = 239
+    assert read() == Quota(10, 20)
+    now[0] = 241
+    assert read() == Quota(30, 40)
 
 
 def test_notify_expands_variables_and_tilde_in_the_token_path(tmp_path, monkeypatch):
@@ -745,3 +757,39 @@ def test_indeed_is_told_what_was_already_sent_and_terms_go_to_kevin(tmp_path):
     assert "Data Analyst — Ya Enviada SA" in h.prompts[0]
     assert "Pide aceptar términos" in h.prompts[0] and "ciérrala de forma forzada" in h.prompts[0]
 
+
+
+def test_an_indeed_anti_robot_check_stops_indeed_and_is_told_to_the_owner(tmp_path):
+    search = {"url": "https://mx.indeed.com/jobs?q=sql&l=Remoto", "status": "skipped", "reason": "captcha"}
+    h = Harness(tmp_path, FakeRove(jobs=[]), quotas=[OK_QUOTA], claude=_indeed_claude([search]))
+    h.ports.indeed_cvs = lambda: CVS
+    report = run_night(h.ports, RunConfig(indeed_max=5))
+    assert len(h.prompts) == 1 and report.indeed_blocked
+    assert "verificación anti-robot" in report.summary
+    posting = {"url": INDEED + "e1", "status": "skipped", "reason": "captcha"}
+    assert not indeed.blocked_by_captcha(json.dumps({"outcomes": [posting]}))
+
+
+def test_remote_boards_go_in_their_own_small_batches_with_the_cv_and_contact(tmp_path):
+    def remote(sig):
+        job = _job(sig)
+        job["scored"]["job"]["source"] = "himalayas"
+        return job
+
+    rove = FakeRove(jobs=["a", remote("r1"), remote("r2"), remote("r3")])
+    h = Harness(tmp_path, rove, quotas=[OK_QUOTA], claude=_all_applied)
+    h.ports.indeed_cvs = lambda: CVS
+    h.ports.contact = lambda: {"email": "kevin@example.test", "phone": "000"}
+    report = run_night(h.ports, RunConfig(indeed_max=0))
+    assert report.applied == 4 and len(h.prompts) == 3  # one portal batch, then two remote ones of up to 2
+    assert "PORTALES REMOTOS" not in h.prompts[0] and "kevin@example.test" not in h.prompts[0]
+    for text in h.prompts[1:]:
+        assert "PORTALES REMOTOS" in text and "/work/es.pdf" in text and "kevin@example.test" in text
+
+
+def test_remote_boards_are_left_alone_without_the_cv_files_or_contact(tmp_path):
+    job = _job("r")
+    job["scored"]["job"]["source"] = "weremoto"
+    h = Harness(tmp_path, FakeRove(jobs=[job]), quotas=[OK_QUOTA], claude=_all_applied)
+    h.ports.indeed_cvs = lambda: CVS
+    assert run_night(h.ports, RunConfig(indeed_max=0)).status == "nothing_to_do" and not h.prompts

@@ -35,12 +35,17 @@ def _inbox(*items):
 # --------------------------------------------------------------- selector ---
 
 
+def test_signed_in_portals_come_before_the_remote_boards():
+    inbox = _inbox(_item("r", source="himalayas", score=99), _item("p", source="occ", score=60))
+    assert [c.signature for c in selector.candidates_from_inbox(inbox)] == ["p", "r"]
+
+
 def test_only_supported_sources_and_min_grade():
     inbox = _inbox(
         _item("a", source="occ"), _item("b", source="computrabajo"), _item("c", source="greenhouse"),
         _item("d", source="weremoto"), _item("e", grade="D"), _item("f", grade="C"),
     )
-    assert {c.signature for c in selector.candidates_from_inbox(inbox)} == {"a", "b", "f"}
+    assert {c.signature for c in selector.candidates_from_inbox(inbox)} == {"a", "b", "d", "f"}
 
 
 @pytest.mark.parametrize(

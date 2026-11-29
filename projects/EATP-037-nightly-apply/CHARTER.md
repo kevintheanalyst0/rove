@@ -120,6 +120,12 @@ Rove has no place to park vacancies that need Kevin (captcha, account, unknown q
 13. **No job alerts** (owner, 2026-11-29): the run never turns on alerts or offer emails. Computrabajo saves one on
     its own when an application is confirmed, so the session deletes it before finishing.
 
+14. **Remote boards** (owner, 2026-11-29): Himalayas, WeRemoto, RemotoJob, We Work Remotely, Remotive and RemoteOK
+    inbox vacancies are tried after OCC/Computrabajo, 2 per session, on the board or the employer's own recruiting
+    system only, attaching the CV in the vacancy's language and giving name, email and phone. Accounts, payments,
+    generic forms and required consents are never completed (rules 2, 6 and 14 of the playbook). Greenhouse and
+    Lever stay with the server's auto-apply.
+
 ## Quota guard
 - Read usage from `GET https://api.anthropic.com/api/oauth/usage` with the token the
   local `claude` CLI already caches (same call Pulse makes; Notion's laptop page

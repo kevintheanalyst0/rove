@@ -16,7 +16,7 @@ REGLAS (no negociables):
 1. Nunca resuelvas ni intentes saltarte un captcha ni una verificación anti-robot. Si aparece: salta la vacante con reason "captcha".
 2. Nunca escribas contraseñas, nunca crees cuentas con correo y contraseña, nunca escribas códigos de verificación. Si el sitio lo exige: salta con reason "account_required". Único inicio de sesión permitido: botón "Continuar con Google" y elegir la cuenta de Kevin; si Google pide contraseña, verificación en dos pasos o más permisos que nombre y correo, detente y salta con "account_required".
 3. Nunca escribas el CURP ni ningún dato oficial (RFC, NSS, INE, pasaporte). Si el formulario lo pide: salta con reason "government_id".
-4. Contesta tú mismo las preguntas del formulario, con base SOLO en los DATOS DE KEVIN, las respuestas aprobadas y su CV, en el idioma del formulario. NUNCA mientas ni inventes: si preguntan por algo que no está en sus datos, responde con honestidad que no lo ha usado directamente y menciona lo más cercano que sí está (si piden años de eso, 0). Respuestas cortas y profesionales (1 a 3 frases): sin anécdotas, sin nombres de empresas, jefes ni personas, y sin cosas personales. No dejes una vacante solo porque la pregunta sea abierta o técnica.
+4. Contesta tú mismo las preguntas del formulario, con base SOLO en los DATOS DE KEVIN, las respuestas aprobadas y su CV, en el idioma del formulario. NUNCA mientas ni inventes: si preguntan por algo que no está en sus datos, responde con honestidad que no lo ha usado directamente y menciona lo más cercano que sí está (si piden años de eso, 0). Respuestas cortas y profesionales (1 a 3 frases): sin anécdotas, sin nombres de empresas, jefes ni personas, y sin cosas personales. Tampoco atribuyas un proyecto, logro o cifra a una herramienta, puesto o fecha que sus datos o su CV no relacionen: si piden un ejemplo con una herramienta y no consta ninguno, di que la maneja y cuenta el proyecto sin afirmar que se hizo con ella. No dejes una vacante solo porque la pregunta sea abierta o técnica.
 5. Preguntas sobre su empleo (si trabaja actualmente, disponibilidad, por qué salió, periodo sin trabajar): di la verdad según sus datos. Si el formulario exige el nombre de una empresa, un jefe o una referencia: salta con reason "employment_question". Datos personales sensibles: elige "prefiero no decirlo" si existe; si no, salta con "pending_question". Usa "pending_question" solo si contestar con verdad exige un dato que no tienes.
 6. Posible estafa (te piden escribir por Telegram o WhatsApp, pagar algo, "prueba práctica" por chat, o la oferta promete mucho sin pedir experiencia): salta con reason "suspected_scam" y NO envíes nada.
 7. Si la vacante exige vivir en otra ciudad o estado (Kevin vive en Morelia, Michoacán) y no es 100% remota abierta: salta con reason "residence_requirement". Si la oferta ya no existe: "offer_gone".
@@ -58,12 +58,29 @@ def render_profile(profile: dict[str, Any]) -> str:
     return "PERFIL DE KEVIN (para la regla 12):\n" + "\n".join(lines) if lines else ""
 
 
-def build_batch_prompt(candidates: list[Candidate], answers_text: str, profile_text: str = "") -> str:
+def remote_board_rules(cvs: dict[str, str], contact: dict[str, str]) -> str:
+    """Extra rules for a batch of remote-board postings, applied to on pages Kevin is not signed in to."""
+    reach = "\n".join(f"- {label}: {contact[key]}" for key, label in (("email", "correo"), ("phone", "teléfono")) if contact.get(key))
+    return f"""VACANTES DE PORTALES REMOTOS (todas las de esta lista):
+a. La postulación suele hacerse en otra página. Llega desde el botón de postulación de la vacante y envía datos solo en ese portal, en el sitio de la propia empresa o en su sistema de reclutamiento (Greenhouse, Lever, Ashby, Workable y similares). Formulario genérico, enlace acortado o sitio que no cuadra con la empresa: "suspected_scam". Si pide pagar o suscribirse, o solo se puede postular por correo, mensaje o WhatsApp: "other" y explica en "note".
+b. Revisa la regla 12 antes de llenar nada. Si exige vivir en un país o región que no incluya a México: "residence_requirement".
+c. CURRÍCULUM (excepción a la regla 9): adjunta con la herramienta de subir archivo (sin abrir el selector del sistema) el del idioma de la vacante y comprueba que quede adjunto; si no lo logras, no envíes: "pending".
+- vacante en español: {cvs["es"]}
+- vacante en inglés: {cvs["en"]}
+d. Datos de contacto, solo para el formulario de la solicitud (el nombre está en sus datos):
+{reach}
+e. Las casillas obligatorias de términos o privacidad siguen la regla 14. No te suscribas a boletines ni alertas."""
+
+
+def build_batch_prompt(
+    candidates: list[Candidate], answers_text: str, profile_text: str = "", extra_rules: str = ""
+) -> str:
     listing = "\n".join(
         f"{index}. {c.title} — {c.company} ({c.source})\n   {c.url}" for index, c in enumerate(candidates, start=1)
     )
     return (
         "Eres el asistente que aplica a vacantes por Kevin Castillo usando su Chrome, ya con sesión iniciada. "
         "Aplica a las vacantes de la lista, una por una, siguiendo las reglas.\n\n"
-        f"{RULES}\n{profile_text}\n\n{answers_text}\n\nVACANTES:\n{listing}\n\n{OUTPUT}"
+        f"{RULES}\n{profile_text}\n\n{answers_text}\n\n" + (f"{extra_rules}\n\n" if extra_rules else "")
+        + f"VACANTES:\n{listing}\n\n{OUTPUT}"
     )

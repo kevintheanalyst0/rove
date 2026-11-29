@@ -60,6 +60,22 @@ def canonical_url(url: str) -> str | None:
     return f"https://mx.indeed.com/viewjob?jk={key}" if key.isalnum() else None
 
 
+def _entries(text: str) -> list[Any]:
+    data = extract_json(text or "")
+    entries = data.get("outcomes", []) if isinstance(data, dict) else data if isinstance(data, list) else []
+    return entries if isinstance(entries, list) else []
+
+
+def blocked_by_captcha(text: str) -> bool:
+    """A captcha reported against something that is not a posting (a search page, the site itself): Indeed
+    could not be used at all. Those entries are dropped by `parse_result`, so they must be detected here."""
+    return any(
+        isinstance(raw, dict) and raw.get("reason") == SkipReason.CAPTCHA.value
+        and canonical_url(str(raw.get("url", ""))) is None
+        for raw in _entries(text)
+    )
+
+
 def load_history(path: Path) -> set[str]:
     urls: set[str] = set()
     if path.exists():
@@ -114,10 +130,8 @@ def parse_result(text: str, handled: set[str]) -> list[tuple[Outcome, str, str]]
     """(outcome, title, company) for every new Indeed vacancy reported, validated like any other batch.
     Nothing reported is dropped, even past the batch size: an application that was really sent must be
     remembered, and a vacancy judged unfit should not be read again."""
-    data = extract_json(text or "")
-    entries = data.get("outcomes", []) if isinstance(data, dict) else data if isinstance(data, list) else []
     found: dict[str, dict[str, Any]] = {}
-    for raw in entries if isinstance(entries, list) else []:
+    for raw in _entries(text):
         if not isinstance(raw, dict):
             continue
         url = canonical_url(str(raw.get("url", "")))
