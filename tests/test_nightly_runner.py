@@ -724,3 +724,15 @@ def test_indeed_goes_in_small_sessions_until_the_cap_and_never_reports_twice(tmp
     assert len(h.prompts) == 3 and report.indeed_applied == 3
     assert "como máximo a 1" in h.prompts[-1] and "jk=c1" in h.prompts[-1]
 
+
+def test_every_confirmed_application_is_reported_as_sent_from_the_inbox_and_from_indeed(tmp_path):
+    entries = [{"url": INDEED + "d1", "title": "Data", "company": "X", "status": "applied",
+                "evidence": "Tu postulación se envió", "answers": "inglés -> B2"}]
+    rove = FakeRove(jobs=["a"])
+    h = Harness(tmp_path, rove, quotas=[OK_QUOTA], claude=_indeed_claude(entries))
+    h.ports.indeed_cvs = lambda: CVS
+    run_night(h.ports, RunConfig(indeed_max=1))
+    sent = [body for path, body in rove.posts if path == "/nightly/sent"]
+    assert [b["url"] for b in sent] == ["https://jobs.test/a", INDEED + "d1"]
+    assert sent[1]["source"] == "indeed" and sent[1]["answers"] == "inglés -> B2"
+

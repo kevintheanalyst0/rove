@@ -385,6 +385,9 @@ class _ReadOnlyClient(RoveClient):
     def add_skipped(self, url: str, reason: str, **fields: str) -> dict[str, Any]:
         return {}
 
+    def add_sent(self, url: str, **fields: str) -> dict[str, Any]:
+        return {}
+
     def add_question(self, question: str, language: str, vacancy: dict[str, str]) -> dict[str, Any]:
         return {}
 

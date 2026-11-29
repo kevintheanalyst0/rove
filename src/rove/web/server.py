@@ -56,6 +56,7 @@ from rove.events import EventBus, ProgressEvent
 from rove.events import bus as default_bus
 from rove.inbox import store as inbox_store
 from rove.nightly import questions as nightly_questions
+from rove.nightly import sent as nightly_sent
 from rove.nightly import settings as nightly_settings
 from rove.nightly import skipped as nightly_skipped
 from rove.pipeline import reset_all_run_data
@@ -586,6 +587,14 @@ def create_app(
         if entry is None:
             raise HTTPException(status_code=404, detail="unknown skipped entry")
         return JSONResponse(entry.model_dump(mode="json"))
+
+    @app.get("/nightly/sent")
+    def get_nightly_sent() -> JSONResponse:
+        return JSONResponse({"items": [entry.model_dump(mode="json") for entry in nightly_sent.list_all()]})
+
+    @app.post("/nightly/sent", dependencies=[Depends(_verify_same_origin)])
+    def add_nightly_sent(request: nightly_sent.SentEntry) -> JSONResponse:
+        return JSONResponse(nightly_sent.record(request).model_dump(mode="json"))
 
     @app.get("/nightly/questions")
     def get_nightly_questions() -> JSONResponse:

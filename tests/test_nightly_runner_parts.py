@@ -216,7 +216,8 @@ def test_record_routes_each_outcome_to_the_right_place():
     assert skipped_body["reason"] == "government_id" and skipped_body["signature"] == "s3"
     question_body = next(b for _, p, b in fake.calls if p == "/nightly/questions")
     assert question_body["question"] == "¿Looker?" and question_body["vacancy"]["url"] == "https://x.com/4"
-    assert len(fake.calls) == 4  # the pending one writes nothing
+    assert next(b for _, p, b in fake.calls if p == "/nightly/sent")["url"] == "https://x.com/1"
+    assert len(fake.calls) == 5  # the pending one writes nothing
     assert (len(recorded.applied), len(recorded.dismissed), len(recorded.for_kevin),
             len(recorded.questions), len(recorded.pending)) == (1, 1, 1, 1, 1)
 

@@ -104,3 +104,7 @@ confirmed, the English CV attached to an English posting, 2 screening answers tr
 56 -> 58 %. Side effect to know: the file attached last stays as the preselected one on Indeed. Sessions of 2 so the turn
 limit cannot swallow a report. On by default for tonight (`--indeed 5`, on top of the 15 from the inbox).
 
+2026-11-28, evening: "Enviadas" list in the Corrida nocturna panel (`/nightly/sent`, `nightly/sent.py`): every confirmed
+application, Indeed included, with the answers sent. Deployed to the VM the same evening; that day's three sent were
+backfilled from the progress logs.
+

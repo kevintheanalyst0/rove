@@ -719,12 +719,13 @@ async function nightlyPost(url, body) {
 }
 
 async function loadNightly() {
-  const [settings, skipped, questions] = await Promise.all([
+  const [settings, skipped, questions, sent] = await Promise.all([
     fetch("/nightly/settings").then((r) => r.json()),
     fetch("/nightly/skipped").then((r) => r.json()),
     fetch("/nightly/questions").then((r) => r.json()),
+    fetch("/nightly/sent").then((r) => r.json()),
   ]);
-  return { settings, skipped: skipped.items || [], questions: questions.items || [] };
+  return { settings, skipped: skipped.items || [], questions: questions.items || [], sent: sent.items || [] };
 }
 
 function renderNightlySettings(s) {
@@ -784,6 +785,31 @@ function renderNightlyQuestions(items) {
   return `<section class="nightly-block"><h3 class="nightly-h">Preguntas que no supe contestar (${items.length})</h3>${body}</section>`;
 }
 
+function renderNightlySent(items) {
+  const when = (iso) => {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+  };
+  const body = items.length
+    ? `<ul class="cache-list">${items.map((e) => {
+        const url = safeHttpUrl(e.url);
+        const answers = String(e.answers || "").split("|").map((a) => a.trim()).filter(Boolean);
+        return `
+        <li class="cache-row nightly-row">
+          <div class="cache-row-main">
+            <strong>${escapeHtml(e.title || "(sin título)")}</strong>
+            <span class="job-meta">${escapeHtml(e.company || "—")} · ${escapeHtml(e.source || "—")} · ${escapeHtml(when(e.sent_at))}</span>
+            ${answers.length ? `<details class="nightly-reason"><summary>Lo que respondí</summary>${answers.map((a) => `<div>${escapeHtml(a)}</div>`).join("")}</details>` : ""}
+          </div>
+          <div class="nightly-row-actions">
+            ${url ? `<a class="eval-chip" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Abrir</a>` : ""}
+          </div>
+        </li>`;
+      }).join("")}</ul>`
+    : '<p class="empty">Todavía no se ha enviado ninguna.</p>';
+  return `<section class="nightly-block"><h3 class="nightly-h">Enviadas (${items.length})</h3>${body}</section>`;
+}
+
 async function renderNightlyModal() {
   modalBody.innerHTML = `
     <div class="modal-head">
@@ -794,7 +820,7 @@ async function renderNightlyModal() {
   try {
     const data = await loadNightly();
     document.getElementById("nightlyBody").innerHTML =
-      renderNightlySettings(data.settings) + renderNightlySkipped(data.skipped) + renderNightlyQuestions(data.questions);
+      renderNightlySettings(data.settings) + renderNightlySkipped(data.skipped) + renderNightlyQuestions(data.questions) + renderNightlySent(data.sent);
   } catch {
     document.getElementById("nightlyBody").innerHTML = '<p class="empty">No pude cargar la corrida nocturna.</p>';
   }

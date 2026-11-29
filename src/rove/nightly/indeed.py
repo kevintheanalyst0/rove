@@ -135,6 +135,7 @@ def record(
         try:
             if outcome.status == "applied":
                 recorded.applied.append(outcome)
+                client.add_sent(outcome.url, title=title, company=company, source="indeed", answers=outcome.answers)
             elif outcome.reason in NEVER_WORKS:
                 recorded.dismissed.append(outcome)
             elif outcome.reason == SkipReason.NOT_QUALIFIED:

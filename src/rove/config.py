@@ -49,6 +49,7 @@ INBOX_FILE = DATA_DIR / "inbox.jsonl"
 # the rest of data/.
 NIGHTLY_SETTINGS_FILE = DATA_DIR / "nightly_settings.json"
 NIGHTLY_SKIPPED_FILE = DATA_DIR / "nightly_skipped.jsonl"
+NIGHTLY_SENT_FILE = DATA_DIR / "nightly_sent.jsonl"
 NIGHTLY_QUESTIONS_FILE = DATA_DIR / "nightly_questions.jsonl"
 NIGHTLY_LEARNED_ANSWERS_FILE = DATA_DIR / "learned_answers.jsonl"
 # EATP-037 phase 2 (PC-side runner): Kevin's approved answers (gitignored, local to his

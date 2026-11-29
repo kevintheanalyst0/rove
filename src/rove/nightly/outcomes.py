@@ -133,6 +133,8 @@ def record_outcomes(
             if outcome.status == "applied":
                 client.track(candidate.signature, "applied")
                 recorded.applied.append(outcome)
+                client.add_sent(candidate.url, title=candidate.title, company=candidate.company,
+                                source=candidate.source, answers=outcome.answers)
             elif outcome.status == "pending":
                 recorded.pending.append(outcome)
             elif outcome.reason in NEVER_WORKS:

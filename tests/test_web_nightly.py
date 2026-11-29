@@ -17,6 +17,7 @@ URL = "https://www.occ.com.mx/empleo/oferta/21414171-analista-sr-de-bi-home-offi
 def client(monkeypatch, tmp_path) -> TestClient:
     monkeypatch.setattr(config, "NIGHTLY_SETTINGS_FILE", tmp_path / "settings.json")
     monkeypatch.setattr(config, "NIGHTLY_SKIPPED_FILE", tmp_path / "skipped.jsonl")
+    monkeypatch.setattr(config, "NIGHTLY_SENT_FILE", tmp_path / "sent.jsonl")
     monkeypatch.setattr(config, "NIGHTLY_QUESTIONS_FILE", tmp_path / "questions.jsonl")
     monkeypatch.setattr(config, "NIGHTLY_LEARNED_ANSWERS_FILE", tmp_path / "learned.jsonl")
     app = create_app(event_bus=EventBus(), pipeline_run=lambda **_: None, reset_run_data=lambda: None)
@@ -188,3 +189,20 @@ def test_retry_and_learned_answers_endpoints(client):
     assert client.get("/nightly/learned-answers").json()["items"] == [
         {"question": "¿Looker?", "language": "es", "answer": "No."}
     ]
+
+
+# ------------------------------------------------------------------- sent ---
+
+
+def test_sent_applications_are_listed_newest_first_once_per_url(client):
+    assert client.get("/nightly/sent").json() == {"items": []}
+    client.post("/nightly/sent", json={"url": URL, "title": "A", "source": "occ", "sent_at": "2026-11-28T10:00:00Z"})
+    client.post("/nightly/sent", json={"url": URL + "x", "title": "B", "source": "indeed", "sent_at": "2026-11-28T12:00:00Z"})
+    client.post("/nightly/sent", json={"url": URL, "title": "A2", "source": "occ", "sent_at": "2026-11-28T11:00:00Z"})
+    assert [e["title"] for e in client.get("/nightly/sent").json()["items"]] == ["B", "A2"]
+
+
+def test_sent_rejects_unsafe_links_and_foreign_origins(client):
+    assert client.post("/nightly/sent", json={"url": "javascript:alert(1)"}).status_code == 422
+    assert client.post("/nightly/sent", json={"url": URL}, headers={"Origin": "https://evil.test"}).status_code == 403
+
