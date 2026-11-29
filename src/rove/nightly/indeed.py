@@ -39,6 +39,13 @@ QUERIES = (
     "analista de reportes",
     "analista de planeacion",
     "auxiliar administrativo",
+    "asistente administrativo",
+    "analista administrativo",
+    "capturista de datos",
+    "analista de compras",
+    "analista de logistica",
+    "sql",
+    "analista de inventarios",
 )
 EXCLUDED = "call center o atención a clientes, soporte, ventas, mercadotecnia, contabilidad o nómina, recursos humanos o reclutamiento"
 

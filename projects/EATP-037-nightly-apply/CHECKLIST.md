@@ -114,3 +114,8 @@ the degree status), invisible to the owner and bound to be retried, with draft t
 to the skipped list, unknown data becomes a question, drafts are force-closed, and Indeed is told what was already sent on
 any portal.
 
+2026-11-29: volume raised by the owner after the first night: `NocturnoRove` runs `--max 60 --indeed 20` and Indeed searches
+seven more queries. Measured then: the inbox had only 2 eligible vacancies left (supply, not quota, is the limit there);
+about 2 % of a 5 h window per Indeed application (estimate). Not done: a second window per night, and the remote boards in
+the inbox (weremoto, himalayas, remotojob, wwr, remoteok, ~125 postings) that the runner does not apply to yet.
+
