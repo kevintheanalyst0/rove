@@ -73,6 +73,9 @@ class RoveClient:
     def add_skipped(self, url: str, reason: str, **fields: str) -> dict[str, Any]:
         return self._post("/nightly/skipped", {"url": url, "reason": reason, **fields})
 
+    def get_sent(self) -> list[dict[str, Any]]:
+        return list(self._get("/nightly/sent").get("items", []))
+
     def add_sent(self, url: str, **fields: str) -> dict[str, Any]:
         return self._post("/nightly/sent", {"url": url, **fields})
 

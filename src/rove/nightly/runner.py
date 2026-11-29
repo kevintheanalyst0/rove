@@ -311,6 +311,9 @@ def _run_indeed(ports: Ports, cfg: RunConfig, weekly_cap: float, report: RunRepo
         learned = ports.client.get_learned_answers()
     answers_text = answers_mod.render_for_prompt(ports.applicant_answers(), learned)
     profile_text = ports.candidate_profile()
+    sent: list[str] = []
+    with contextlib.suppress(httpx.HTTPError):
+        sent = [f"{item.get('title', '')} — {item.get('company', '')}" for item in ports.client.get_sent()]
     _ensure_apps(ports)
     # Small sessions: one application takes some 40 turns, and a session that runs out of turns reports nothing.
     remaining = cfg.indeed_max
@@ -318,7 +321,7 @@ def _run_indeed(ports: Ports, cfg: RunConfig, weekly_cap: float, report: RunRepo
         size = min(cfg.indeed_batch, remaining)
         remaining -= size
         try:
-            result = ports.run_claude(indeed.build_prompt(size, handled, answers_text, profile_text, cvs))
+            result = ports.run_claude(indeed.build_prompt(size, handled, answers_text, profile_text, cvs, sent))
         except Exception as exc:  # noqa: BLE001 - a crashing port must not lose the night
             result = ClaudeResult(ok=False, error=f"{type(exc).__name__}: {exc}")
         entries = indeed.parse_result(result.text, handled)

@@ -64,8 +64,11 @@ def load_history(path: Path) -> set[str]:
     return urls
 
 
-def build_prompt(limit: int, handled: set[str], answers_text: str, profile_text: str, cvs: dict[str, str]) -> str:
+def build_prompt(
+    limit: int, handled: set[str], answers_text: str, profile_text: str, cvs: dict[str, str], sent: list[str] | None = None
+) -> str:
     done = "\n".join(sorted(handled)[-200:]) or "(ninguna)"
+    elsewhere = "\n".join((sent or [])[:150]) or "(ninguna)"
     searches = "\n".join(f"- https://mx.indeed.com/jobs?q={q.replace(' ', '+')}&l=Remoto&iafilter=1&sort=date" for q in QUERIES)
     return f"""Eres el asistente que aplica a vacantes por Kevin Castillo en Indeed, usando su Chrome, ya con sesión iniciada.
 Busca vacantes remotas en estas búsquedas (todas con el filtro de postulación rápida), en orden, y aplica como máximo a {limit}:
@@ -74,6 +77,9 @@ Busca vacantes remotas en estas búsquedas (todas con el filtro de postulación 
 Cuenta para ese máximo cada vacante que intentes. No intentes vacantes de: {EXCLUDED}. Evita empresas que publican muchísimas vacantes iguales.
 No repitas ninguna de las ya atendidas (identificadas por su jk) ni las que Indeed marque como ya postuladas:
 {done}
+
+Tampoco apliques a un puesto y empresa que ya se envió, aunque fuera en otro portal:
+{elsewhere}
 
 CURRÍCULUM (excepción a la regla 9, solo en Indeed): en el paso "Agrega un CV" de cada solicitud sube y selecciona el archivo del idioma de la vacante, y comprueba que quede seleccionado antes de continuar:
 - vacante en español: {cvs["es"]}

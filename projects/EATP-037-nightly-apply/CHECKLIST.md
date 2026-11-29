@@ -108,3 +108,9 @@ limit cannot swallow a report. On by default for tonight (`--indeed 5`, on top o
 application, Indeed included, with the answers sent. Deployed to the VM the same evening; that day's three sent were
 backfilled from the progress logs.
 
+2026-11-29, first unattended night: **worked end to end** (wake 2:55, run 3:00-3:16, summary, hibernate). Inbox: 6 sent,
+6 not qualified, 2 dismissed, 1 for the owner. Indeed: 0 sent; 3 left `pending` (two required accepting terms, one asked
+the degree status), invisible to the owner and bound to be retried, with draft tabs left open. Fixed: required consents go
+to the skipped list, unknown data becomes a question, drafts are force-closed, and Indeed is told what was already sent on
+any portal.
+

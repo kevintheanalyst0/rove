@@ -101,7 +101,7 @@ def parse_batch_result(text: str, expected_urls: list[str]) -> list[Outcome]:
             and outcome.reason == SkipReason.PENDING_QUESTION
             and not (outcome.question or "").strip()
         ):
-            outcome = outcome.model_copy(update={"reason": SkipReason.OTHER, "note": "pregunta sin texto"})
+            outcome = outcome.model_copy(update={"reason": SkipReason.OTHER, "note": outcome.note or "pregunta sin texto"})
         results.append(outcome)
     return results
 

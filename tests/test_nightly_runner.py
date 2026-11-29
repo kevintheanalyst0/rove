@@ -55,6 +55,7 @@ class FakeRove:
                 "/nightly/learned-answers": {"items": self.learned},
                 "/nightly/skipped": {"items": [{"url": u} for u in self.skipped_urls]},
                 "/nightly/questions": {"items": self.open_questions},
+                "/nightly/sent": {"items": [{"title": "Data Analyst", "company": "Ya Enviada SA"}]},
             }[path]
             return httpx.Response(200, json=data)
         self.posts.append((path, json.loads(request.content) if request.content else None))
@@ -735,4 +736,12 @@ def test_every_confirmed_application_is_reported_as_sent_from_the_inbox_and_from
     sent = [body for path, body in rove.posts if path == "/nightly/sent"]
     assert [b["url"] for b in sent] == ["https://jobs.test/a", INDEED + "d1"]
     assert sent[1]["source"] == "indeed" and sent[1]["answers"] == "inglés -> B2"
+
+
+def test_indeed_is_told_what_was_already_sent_and_terms_go_to_kevin(tmp_path):
+    h = Harness(tmp_path, FakeRove(jobs=[]), quotas=[OK_QUOTA], claude=_indeed_claude([]))
+    h.ports.indeed_cvs = lambda: CVS
+    run_night(h.ports, RunConfig(indeed_max=1))
+    assert "Data Analyst — Ya Enviada SA" in h.prompts[0]
+    assert "Pide aceptar términos" in h.prompts[0] and "ciérrala de forma forzada" in h.prompts[0]
 
