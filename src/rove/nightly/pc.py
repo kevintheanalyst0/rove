@@ -340,7 +340,10 @@ def _candidate_profile() -> str:
     except OSError:
         facts = ""
         logger.warning("no hay applicant_facts.md: las preguntas sin respuesta aprobada quedarán para Kevin")
-    return "\n\n".join(part for part in (render_profile(_load_profile()), facts) if part)
+    profile = _load_profile()
+    if facts:  # the facts file is newer and names no company: it replaces the profile's last job
+        profile.pop("current_role", None)
+    return "\n\n".join(part for part in (render_profile(profile), facts) if part)
 
 
 # --- assembly ----------------------------------------------------------------

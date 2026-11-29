@@ -1,14 +1,10 @@
 # EATP-037 — Nightly browser-driven apply (Claude in Chrome)
 
-> Status (2026-11-28): **PAUSED, wake solved.** The code is built, tested and deployed; one supervised batch ran; no unattended
-> real run ever did. Waking by timer on battery never worked (2026-11-22 to 25), but a Fingerbot pressing the power button does:
-> a full rehearsal passed on 2026-11-28 (Home Assistant press at 12:03 p. m., Windows task, `claude -p --chrome` with the screen
-> locked, phone notice, hibernate), using the functions in `rove.nightly.pc` and touching no vacancies. Details in the Vigilante
-> repo, `docs/DESPERTAR-PC.md`. To go live, with the owner's go: enable the Home Assistant automation that calls `script.encender_pc`
-> at 2:55 a. m. (created, disabled), `Enable-ScheduledTask NocturnoRove` (the registered task says `--max 8`; re-run `pc/nightly/install_task.ps1`
-> for 20; the owner was advised to start with about 3) and turn the switch on in Rove. Still unproven: the runner sending
-> an application by itself, and a wake after several hours of hibernation followed by the task. With the switch off the runner
-> sends no notice. It depends on an active Claude subscription (`claude -p --chrome` and the usage endpoint in `read_quota.ps1`).
+> Status (2026-11-28, evening): **IN PROGRESS, live.** The PC is woken at 2:55 a. m. by a Home Assistant automation pressing a
+> Fingerbot, `NocturnoRove` runs at 3:00 with `--max 15` and the Rove switch is on. Supervised runs sent 2 applications; no
+> unattended night has run yet (first one: 2026-11-29). Still unproven: a wake after hours of hibernation followed by the
+> task. Needs: PC hibernated (not shut down), lid open, finger mounted and charged, an active Claude subscription. A Windows
+> update restart would leave it at the sign-in screen. To stop: turn the switch off in Rove.
 >
 > Original status: **planned, nothing built.** Written 2026-11-22 from a planning conversation
 > with Kevin so the design is not lost. Every item under "Unverified" below must be

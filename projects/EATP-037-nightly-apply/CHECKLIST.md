@@ -94,3 +94,7 @@ prompt rewritten, every sent answer logged in the progress file. The old learned
 kept). The new Spanish PDF is the attached/default CV on both job boards and the city was corrected there; the experience
 sections of the profiles are deliberately left as they were (owner's choice, do not edit them).
 
+2026-11-28, 6:25 p. m.: **live, with the owner's go.** Enabled: the Home Assistant 2:55 a. m. wake automation, the Windows
+task `NocturnoRove` (3:00 a. m., `--max 15`, the owner's choice) and the Rove switch. First unattended night: 2026-11-29.
+Work answers updated (local files only); the facts file now replaces `current_role` from the profile in the prompt.
+A 15-vacancy dry run selected 4 batches. Review the phone summary and the progress log in the morning.
