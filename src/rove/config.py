@@ -54,6 +54,7 @@ NIGHTLY_LEARNED_ANSWERS_FILE = DATA_DIR / "learned_answers.jsonl"
 # EATP-037 phase 2 (PC-side runner): Kevin's approved answers (gitignored, local to his
 # PC checkout), the per-night progress logs, and where Rove's server lives.
 NIGHTLY_ANSWERS_FILE = DATA_DIR / "applicant_answers.toml"
+NIGHTLY_FACTS_FILE = DATA_DIR / "applicant_facts.md"  # local and gitignored: what Claude may say about Kevin
 NIGHTLY_PROGRESS_DIR = DATA_DIR / "nightly"
 ROVE_URL = os.getenv("ROVE_URL", "http://100.97.143.79:8000")
 

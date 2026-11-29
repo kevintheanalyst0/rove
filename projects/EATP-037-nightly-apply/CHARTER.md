@@ -109,6 +109,13 @@ Rove has no place to park vacancies that need Kevin (captcha, account, unknown q
    and pay are never reasons. Neither are certifications, a professional licence or a specific degree, even marked as
    mandatory (owner's decision, 2026-11-28); forms are still answered truthfully.
 
+11. **Answering policy (owner, 2026-11-28; replaces the parts of rule 4 that skip open and employment questions):**
+   Claude answers on its own from `data/applicant_facts.md` (local, gitignored), the approved answers and the CV:
+   truthfully, short and professional, never naming companies or people or telling personal matters. Current
+   employment is answered truthfully. A captcha goes to the skipped list; so do the things Claude never does
+   regardless (passwords, account creation, codes, government ids, scams) and forms that require a company or
+   reference name. Every answer sent is kept in the progress log.
+
 ## Quota guard
 - Read usage from `GET https://api.anthropic.com/api/oauth/usage` with the token the
   local `claude` CLI already caches (same call Pulse makes; Notion's laptop page

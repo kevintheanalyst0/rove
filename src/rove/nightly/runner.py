@@ -137,6 +137,7 @@ def _append_progress(path: Path, ports: Ports, candidates: dict[str, selector.Ca
                         "reason": outcome.reason.value if outcome.reason else None,
                         "evidence": outcome.evidence,
                         "note": outcome.note,
+                        "answers": outcome.answers,
                     },
                     ensure_ascii=False,
                 )

@@ -335,7 +335,12 @@ def _load_profile() -> dict[str, Any]:
 
 
 def _candidate_profile() -> str:
-    return render_profile(_load_profile())
+    try:
+        facts = config.NIGHTLY_FACTS_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        facts = ""
+        logger.warning("no hay applicant_facts.md: las preguntas sin respuesta aprobada quedarán para Kevin")
+    return "\n\n".join(part for part in (render_profile(_load_profile()), facts) if part)
 
 
 # --- assembly ----------------------------------------------------------------

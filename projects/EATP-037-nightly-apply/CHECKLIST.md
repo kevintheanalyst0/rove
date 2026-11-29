@@ -80,3 +80,17 @@ Vigilante's single notice script. Still paused: going live needs the owner's go.
 - Pending: supervised real run (1-3 applications), then enable the automation, `NocturnoRove` (with `--max 3` the first
   night) and the switch.
 
+2026-11-28 5:46 p. m., supervised runner test with the owner's go (max 3, switch on only for the run, one company left out):
+1 sent (OCC, confirmation "Postulación exitosa.", first time the `applied` path ran live), 1 dismissed (offer gone, 404),
+1 pending: Computrabajo redirects "Postularme" to `candidato.mx.computrabajo.com`, a domain the Chrome extension has no
+permission for, so the owner must grant it before any unattended night. Quota window 17 -> 19 %, weekly 22 %. Switch off
+afterwards. Which CV the OCC profile attached was not shown.
+
+2026-11-28, owner's new answering policy (CHARTER rule 11): facts file `data/applicant_facts.md` (local), rules 4-5 of the
+prompt rewritten, every sent answer logged in the progress file. The old learned answer on the VM was superseded (backup
+`~/learned_answers.bak-20261128.jsonl` there). Next: test Indeed on its own before adding it as a source.
+
+2026-11-28, evening: the owner's CVs were updated (new ES/EN files in the `nuevo` subfolder of his CV folder; originals
+kept). The new Spanish PDF is the attached/default CV on both job boards and the city was corrected there; the experience
+sections of the profiles are deliberately left as they were (owner's choice, do not edit them).
+

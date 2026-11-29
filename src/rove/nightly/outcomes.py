@@ -29,6 +29,7 @@ from rove.nightly.skipped import SkipReason
 
 NEVER_WORKS = frozenset({SkipReason.OFFER_GONE, SkipReason.RESIDENCE_REQUIREMENT, SkipReason.SUSPECTED_SCAM})
 MIN_EVIDENCE_CHARS = 8
+MAX_ANSWERS_CHARS = 4000
 
 
 class Outcome(BaseModel):
@@ -39,6 +40,7 @@ class Outcome(BaseModel):
     question: str | None = Field(default=None, max_length=1000)
     language: str = Field(default="es", pattern="^(es|en)$")
     note: str = Field(default="", max_length=500)
+    answers: str = Field(default="", max_length=MAX_ANSWERS_CHARS)  # what was typed in Kevin's name, for his review
 
 
 def _extract_json(text: str) -> Any | None:
@@ -72,11 +74,13 @@ def parse_batch_result(text: str, expected_urls: list[str]) -> list[Outcome]:
     for raw in entries if isinstance(entries, list) else []:
         if not isinstance(raw, dict) or raw.get("url") not in expected_urls:
             continue
+        if "answers" in raw:  # never lose a confirmed application over a long or oddly shaped log
+            raw = {**raw, "answers": str(raw.get("answers") or "")[:MAX_ANSWERS_CHARS]}
         try:
             outcome = Outcome(**{**raw, "reason": raw.get("reason") or None})
         except ValidationError:
             reason = raw.get("reason")
-            safe = {k: v for k, v in raw.items() if k in {"url", "status", "evidence", "question", "language", "note"}}
+            safe = {k: v for k, v in raw.items() if k in {"url", "status", "evidence", "question", "language", "note", "answers"}}
             try:
                 outcome = Outcome(**safe, reason=SkipReason.OTHER if reason else None)
             except ValidationError:

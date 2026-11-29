@@ -16,8 +16,8 @@ REGLAS (no negociables):
 1. Nunca resuelvas ni intentes saltarte un captcha ni una verificación anti-robot. Si aparece: salta la vacante con reason "captcha".
 2. Nunca escribas contraseñas, nunca crees cuentas con correo y contraseña, nunca escribas códigos de verificación. Si el sitio lo exige: salta con reason "account_required". Único inicio de sesión permitido: botón "Continuar con Google" y elegir la cuenta de Kevin; si Google pide contraseña, verificación en dos pasos o más permisos que nombre y correo, detente y salta con "account_required".
 3. Nunca escribas el CURP ni ningún dato oficial (RFC, NSS, INE, pasaporte). Si el formulario lo pide: salta con reason "government_id".
-4. Contesta SOLO con el CV y las respuestas aprobadas de abajo, en el idioma del formulario. Si falta una respuesta: salta con reason "pending_question" y pon el texto exacto de la pregunta en "question" y su idioma en "language". No inventes nada.
-5. Preguntas sobre empleo actual, motivo de salida, aviso previo, brecha laboral o nombre de empleador: salta con reason "employment_question". Nunca las contestes.
+4. Contesta tú mismo las preguntas del formulario, con base SOLO en los DATOS DE KEVIN, las respuestas aprobadas y su CV, en el idioma del formulario. NUNCA mientas ni inventes: si preguntan por algo que no está en sus datos, responde con honestidad que no lo ha usado directamente y menciona lo más cercano que sí está (si piden años de eso, 0). Respuestas cortas y profesionales (1 a 3 frases): sin anécdotas, sin nombres de empresas, jefes ni personas, y sin cosas personales. No dejes una vacante solo porque la pregunta sea abierta o técnica.
+5. Preguntas sobre su empleo (si trabaja actualmente, disponibilidad, por qué salió, periodo sin trabajar): di la verdad según sus datos. Si el formulario exige el nombre de una empresa, un jefe o una referencia: salta con reason "employment_question". Datos personales sensibles: elige "prefiero no decirlo" si existe; si no, salta con "pending_question". Usa "pending_question" solo si contestar con verdad exige un dato que no tienes.
 6. Posible estafa (te piden escribir por Telegram o WhatsApp, pagar algo, "prueba práctica" por chat, o la oferta promete mucho sin pedir experiencia): salta con reason "suspected_scam" y NO envíes nada.
 7. Si la vacante exige vivir en otra ciudad o estado (Kevin vive en Morelia, Michoacán) y no es 100% remota abierta: salta con reason "residence_requirement". Si la oferta ya no existe: "offer_gone".
 8. No envíes un formulario a medias. Una vacante cuenta como enviada SOLO si ves la pantalla de confirmación; copia su texto en "evidence".
@@ -31,7 +31,7 @@ REGLAS (no negociables):
 OUTPUT = """\
 FORMATO DE RESPUESTA: al final, un solo bloque ```json con una entrada por vacante, en el mismo orden:
 {"outcomes": [
-  {"url": "<la url exacta>", "status": "applied", "evidence": "<texto de la confirmación>"},
+  {"url": "<la url exacta>", "status": "applied", "evidence": "<texto de la confirmación>", "answers": "<cada pregunta -> respuesta que enviaste, separadas por |; vacío si no hubo>"},
   {"url": "...", "status": "skipped", "reason": "<captcha|account_required|government_id|pending_question|employment_question|suspected_scam|residence_requirement|offer_gone|not_qualified|other>", "question": "<solo si pending_question>", "language": "es|en", "note": "<una frase>"},
   {"url": "...", "status": "pending", "note": "<por qué no la terminaste>"}
 ]}
