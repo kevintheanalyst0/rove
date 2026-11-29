@@ -98,3 +98,9 @@ sections of the profiles are deliberately left as they were (owner's choice, do 
 task `NocturnoRove` (3:00 a. m., `--max 15`, the owner's choice) and the Rove switch. First unattended night: 2026-11-29.
 Work answers updated (local files only); the facts file now replaces `current_role` from the profile in the prompt.
 A 15-vacancy dry run selected 4 batches. Review the phone summary and the progress log in the morning.
+
+2026-11-28, 7:04 p. m.: Indeed added (CHARTER rule 12). Supervised trial with the owner's go: 1 application sent and
+confirmed, the English CV attached to an English posting, 2 screening answers truthful, no captcha, 44 turns, window
+56 -> 58 %. Side effect to know: the file attached last stays as the preselected one on Indeed. Sessions of 2 so the turn
+limit cannot swallow a report. On by default for tonight (`--indeed 5`, on top of the 15 from the inbox).
+

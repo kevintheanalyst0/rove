@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from rove.nightly import pc, prompt
+from rove.nightly import indeed, pc, prompt
 from rove.nightly.client import RoveClient
 from rove.nightly.prompt import render_profile
 from rove.nightly.quota import Quota, parse_quota
@@ -655,4 +655,72 @@ def test_the_batch_prompt_carries_the_profile_without_contact_data_and_the_rules
     prompt = h.prompts[0]
     assert "SQL, Power BI" in prompt and "not_qualified" in prompt and "En caso de duda, APLICA" in prompt
     assert "+52 000" not in prompt and "a@b.c" not in prompt
+
+
+# ------------------------------------------------------------------ Indeed ---
+
+INDEED = "https://mx.indeed.com/viewjob?jk="
+CVS = {"es": "/work/es.pdf", "en": "/work/en.pdf"}
+
+
+def _indeed_claude(entries, inbox_batches=0):
+    def claude(text, n):
+        if "en Indeed" not in text:
+            return _all_applied(text, n)
+        return ClaudeResult(ok=True, text="```json\n" + json.dumps({"outcomes": entries}) + "\n```")
+
+    return claude
+
+
+def test_indeed_urls_are_canonical_and_foreign_ones_rejected():
+    assert indeed.canonical_url("https://mx.indeed.com/jobs?q=x&vjk=abc123") == INDEED + "abc123"
+    assert indeed.canonical_url("https://evil.com/viewjob?jk=abc") is None
+    assert indeed.canonical_url("https://notindeed.com/viewjob?jk=abc") is None
+
+
+def test_indeed_runs_after_the_inbox_records_history_and_does_not_repeat(tmp_path):
+    entries = [
+        {"url": INDEED + "a1", "title": "Data Analyst", "company": "X", "status": "applied", "evidence": "Tu postulación se envió"},
+        {"url": INDEED + "a2", "title": "BI", "company": "Y", "status": "skipped", "reason": "captcha"},
+        {"url": INDEED + "a3", "title": "Z", "company": "Z", "status": "pending"},
+    ]
+    rove = FakeRove(jobs=["a"])
+    h = Harness(tmp_path, rove, quotas=[OK_QUOTA], claude=_indeed_claude(entries))
+    h.ports.indeed_cvs = lambda: CVS
+    report = run_night(h.ports, RunConfig(indeed_max=5))
+    assert report.applied == 2 and report.indeed_applied == 1 and report.for_kevin == 1 and report.pending == 1
+    assert "/work/es.pdf" in h.prompts[-1] and "/work/en.pdf" in h.prompts[-1]
+    skipped = [body for path, body in rove.posts if path == "/nightly/skipped"]
+    assert skipped[0]["source"] == "indeed" and skipped[0]["url"] == INDEED + "a2"
+    handled = indeed.load_history(tmp_path / "progress" / indeed.HISTORY_FILE)
+    assert handled == {INDEED + "a1", INDEED + "a2"}
+    assert indeed.parse_result(json.dumps({"outcomes": entries[:2]}), handled) == []
+
+
+def test_indeed_is_off_without_both_cvs_or_with_a_zero_cap_or_a_limited_quota(tmp_path):
+    for index, (cvs, cap, quota) in enumerate([({}, 5, OK_QUOTA), (CVS, 0, OK_QUOTA), (CVS, 5, Quota(0, 0, limited=True))]):
+        h = Harness(tmp_path / str(index), FakeRove(jobs=["a"]), quotas=[quota], claude=_indeed_claude([]))
+        h.ports.indeed_cvs = lambda cvs=cvs: cvs
+        run_night(h.ports, RunConfig(indeed_max=cap))
+        assert len(h.prompts) == 1
+
+
+def test_indeed_still_runs_when_the_inbox_has_nothing_and_unconfirmed_is_never_applied(tmp_path):
+    entries = [{"url": INDEED + "b1", "title": "t", "company": "c", "status": "applied", "evidence": ""}]
+    h = Harness(tmp_path, FakeRove(jobs=[]), quotas=[OK_QUOTA], claude=_indeed_claude(entries))
+    h.ports.indeed_cvs = lambda: CVS
+    report = run_night(h.ports, RunConfig(indeed_max=5))
+    assert report.status == "ran" and report.applied == 0 and report.pending == 1
+
+
+def test_indeed_goes_in_small_sessions_until_the_cap_and_never_reports_twice(tmp_path):
+    def claude(text, n):
+        entry = {"url": INDEED + f"c{n}", "title": "t", "company": "c", "status": "applied", "evidence": "Tu postulación se envió"}
+        return ClaudeResult(ok=True, text=json.dumps({"outcomes": [entry]}))
+
+    h = Harness(tmp_path, FakeRove(jobs=[]), quotas=[OK_QUOTA], claude=claude)
+    h.ports.indeed_cvs = lambda: CVS
+    report = run_night(h.ports, RunConfig(indeed_max=5, indeed_batch=2))
+    assert len(h.prompts) == 3 and report.indeed_applied == 3
+    assert "como máximo a 1" in h.prompts[-1] and "jk=c1" in h.prompts[-1]
 

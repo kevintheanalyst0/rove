@@ -58,7 +58,7 @@ Rove has no place to park vacancies that need Kevin (captcha, account, unknown q
 - A file of Kevin-written answers (`data/applicant_answers.toml`, gitignored).
 
 **Out (do NOT build):**
-- LinkedIn and Indeed automation, including email alerts: Kevin checks them by hand.
+- LinkedIn automation and email alerts: the owner checks them by hand. (Indeed was added on 2026-11-28, see rule 12.)
 - Solving or bypassing captchas / anti-bot checks, ever.
 - Typing passwords, creating site-specific accounts, entering verification codes.
 - Editing Kevin's CV.
@@ -111,6 +111,11 @@ Rove has no place to park vacancies that need Kevin (captcha, account, unknown q
    employment is answered truthfully. A captcha goes to the skipped list; so do the things Claude never does
    regardless (passwords, account creation, codes, government ids, scams) and forms that require a company or
    reference name. Every answer sent is kept in the progress log.
+
+12. **Indeed** (owner, 2026-11-28): after the inbox, up to `indeed_max` (5) vacancies are searched in the owner's Chrome
+   with Indeed's quick-apply filter and applied in sessions of 2, attaching the CV in the vacancy's language (the one
+   exception to rule 3 / "do not touch the CV"). Captcha -> skipped list, never solved. History in
+   `data/nightly/indeed_history.jsonl`. Indeed forbids automated applications and may restrict the account.
 
 ## Quota guard
 - Read usage from `GET https://api.anthropic.com/api/oauth/usage` with the token the

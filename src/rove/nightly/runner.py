@@ -27,7 +27,7 @@ import httpx
 
 from rove import config
 from rove.nightly import answers as answers_mod
-from rove.nightly import selector
+from rove.nightly import indeed, selector
 from rove.nightly.client import RoveClient
 from rove.nightly.outcomes import Outcome, Recorded, parse_batch_result, record_outcomes
 from rove.nightly.prompt import build_batch_prompt
@@ -44,6 +44,8 @@ class RunConfig:
     mass_threshold: int = selector.MASS_POSTER_THRESHOLD
     max_consecutive_failures: int = 2
     min_idle_minutes: float = 10.0
+    indeed_max: int = 5  # extra vacancies searched and tried on Indeed after Rove's inbox; 0 turns it off
+    indeed_batch: int = 2  # per Claude session
     limited_quota_max: int = 3  # vacancies for a night whose usage could not be read (rate limit)
 
 
@@ -71,6 +73,8 @@ class Ports:
     ensure_chrome: Callable[[], None] = lambda: None
     # Same idea for the Claude desktop app (Kevin: keep it open "por si acaso").
     ensure_claude_app: Callable[[], None] = lambda: None
+    # The CV files an Indeed batch may attach, {"es": path, "en": path}; empty -> Indeed is not tried.
+    indeed_cvs: Callable[[], dict[str, str]] = dict
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
     progress_dir: Path = field(default_factory=lambda: config.NIGHTLY_PROGRESS_DIR)
 
@@ -85,6 +89,7 @@ class RunReport:
     for_kevin: int = 0
     questions: int = 0
     not_qualified: int = 0
+    indeed_applied: int = 0
     pending: int = 0
     batches: int = 0
     failures: int = 0
@@ -155,6 +160,8 @@ def build_summary(report: RunReport) -> str:
     if report.pending:
         parts.append(f"{report.pending} sin terminar")
     text = "Corrida nocturna: " + " · ".join(parts) + "."
+    if report.indeed_applied:
+        text += f" ({report.indeed_applied} de las enviadas, en Indeed.)"
     if report.not_qualified:
         text += f" {report.not_qualified} pedían algo que no tienes."
     if report.quota_start and report.quota_start.limited:
@@ -285,6 +292,60 @@ def _run_batches(ports: Ports, cfg: RunConfig, weekly_cap: float, quota: Quota) 
     return report
 
 
+def _run_indeed(ports: Ports, cfg: RunConfig, weekly_cap: float, report: RunReport) -> RunReport:
+    """One Indeed batch after the inbox. It never runs on a rate-limited or exhausted quota, and
+    without both CV files it does not run at all."""
+    if cfg.indeed_max <= 0 or (report.quota_start and report.quota_start.limited):
+        return report
+    cvs = ports.indeed_cvs()
+    if not {"es", "en"} <= cvs.keys():
+        return report
+    quota = ports.read_quota()
+    if quota is None or quota.limited or not may_start_batch(quota, weekly_cap, cfg)[0]:
+        report.errors.append("Indeed: sin cuota suficiente o legible, no lo intenté")
+        return report
+    history = ports.progress_dir / indeed.HISTORY_FILE
+    handled = indeed.load_history(history)
+    learned: list[dict[str, Any]] = []
+    with contextlib.suppress(httpx.HTTPError):
+        learned = ports.client.get_learned_answers()
+    answers_text = answers_mod.render_for_prompt(ports.applicant_answers(), learned)
+    profile_text = ports.candidate_profile()
+    _ensure_apps(ports)
+    # Small sessions: one application takes some 40 turns, and a session that runs out of turns reports nothing.
+    remaining = cfg.indeed_max
+    while remaining > 0:
+        size = min(cfg.indeed_batch, remaining)
+        remaining -= size
+        try:
+            result = ports.run_claude(indeed.build_prompt(size, handled, answers_text, profile_text, cvs))
+        except Exception as exc:  # noqa: BLE001 - a crashing port must not lose the night
+            result = ClaudeResult(ok=False, error=f"{type(exc).__name__}: {exc}")
+        entries = indeed.parse_result(result.text, handled)
+        if not result.ok:
+            report.errors.append(f"Indeed: {result.error or 'falló'}")
+            entries = [e for e in entries if e[0].status != "pending"]
+        recorded = indeed.record(ports.client, entries, history, ports.now())
+        handled |= {outcome.url for outcome, _, _ in entries}  # a pending one is not retried the same night
+        report.status = "ran"
+        report.attempted += len(entries)
+        report.applied += len(recorded.applied)
+        report.indeed_applied += len(recorded.applied)
+        report.dismissed += len(recorded.dismissed)
+        report.for_kevin += len(recorded.for_kevin)
+        report.questions += len(recorded.questions)
+        report.not_qualified += len(recorded.not_qualified)
+        report.pending += len(recorded.pending)
+        report.errors += recorded.errors
+        final = ports.read_quota()
+        if final is None or final.limited:
+            break
+        report.quota_end = final
+        if not result.ok or not entries or remaining <= 0 or not may_start_batch(final, weekly_cap, cfg)[0]:
+            break
+    return report
+
+
 def _run_night(ports: Ports, cfg: RunConfig) -> RunReport:
     # 1. Kevin's switch — fail closed.
     try:
@@ -316,6 +377,8 @@ def _run_night(ports: Ports, cfg: RunConfig) -> RunReport:
     # 3. The work, with the PC held awake.
     with ports.keep_awake():
         report = _run_batches(ports, cfg, weekly_cap, quota)
+        if report.status in ("ran", "nothing_to_do", "no_inbox"):
+            report = _run_indeed(ports, cfg, weekly_cap, report)
 
     # 4. Tell Kevin, then let the PC sleep (only if he is not using it).
     if report.status == "ran":
@@ -341,13 +404,14 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - thin CLI o
     parser = argparse.ArgumentParser(description="Rove nightly apply runner (EATP-037)")
     parser.add_argument("--dry-run", action="store_true", help="read switch/quota/inbox, show what would run; no Claude, no writes")
     parser.add_argument("--max", type=int, default=RunConfig.max_per_night, help="max vacancies this run")
+    parser.add_argument("--indeed", type=int, default=RunConfig.indeed_max, help="Indeed vacancies this run (0 = off)")
     parser.add_argument("--batch", type=int, default=RunConfig.batch_size, help="vacancies per Claude session")
     parser.add_argument("--no-hibernate", action="store_true", help="never hibernate at the end (supervised runs)")
     args = parser.parse_args(argv)
     from rove.nightly import pc
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    cfg = RunConfig(max_per_night=args.max, batch_size=args.batch)
+    cfg = RunConfig(max_per_night=args.max, indeed_max=args.indeed, batch_size=args.batch)
     ports = pc.real_ports(dry_run=args.dry_run, cfg=cfg)
     if args.no_hibernate:
         ports.hibernate_if_idle = lambda: False

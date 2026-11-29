@@ -43,7 +43,7 @@ class Outcome(BaseModel):
     answers: str = Field(default="", max_length=MAX_ANSWERS_CHARS)  # what was typed in Kevin's name, for his review
 
 
-def _extract_json(text: str) -> Any | None:
+def extract_json(text: str) -> Any | None:
     """The JSON the model put in its answer: the whole text, a fenced block
     (last one wins), or the widest {...} / [...] slice (the one that starts
     first, so a bare list of objects is not mistaken for its first object)."""
@@ -66,7 +66,7 @@ def _extract_json(text: str) -> Any | None:
 def parse_batch_result(text: str, expected_urls: list[str]) -> list[Outcome]:
     """One validated `Outcome` per expected URL, always — missing, malformed or
     unconfirmed entries come back as `pending`."""
-    data = _extract_json(text or "")
+    data = extract_json(text or "")
     if isinstance(data, dict) and "outcomes" not in data and "url" in data:
         data = [data]  # a single outcome with no wrapper
     entries = data.get("outcomes", []) if isinstance(data, dict) else data if isinstance(data, list) else []

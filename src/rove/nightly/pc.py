@@ -15,6 +15,7 @@ import logging
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 import time
@@ -334,6 +335,25 @@ def _load_profile() -> dict[str, Any]:
         return {}
 
 
+CV_DIR = Path(os.getenv("ROVE_CV_DIR", "/mnt/d/Descargas/CV´s/nuevo-data"))
+CV_FILES = {"es": "Kevin_Castillo_CV_Analista_de_Datos.pdf", "en": "Kevin_Castillo_CV_Data_Analyst.pdf"}
+
+
+def prepare_indeed_cvs() -> dict[str, str]:
+    """Copy both CVs into the batch's working folder (the browser tool only reads files from there).
+    Any missing file gives `{}`, which keeps Indeed off: never apply with the wrong CV."""
+    try:
+        WORK_DIR.mkdir(parents=True, exist_ok=True)
+        copies = {}
+        for language, name in CV_FILES.items():
+            shutil.copyfile(CV_DIR / name, WORK_DIR / name)
+            copies[language] = str(WORK_DIR / name)
+        return copies
+    except OSError as exc:
+        logger.warning("no pude preparar los CV para Indeed: %s", exc)
+        return {}
+
+
 def _candidate_profile() -> str:
     try:
         facts = config.NIGHTLY_FACTS_FILE.read_text(encoding="utf-8").strip()
@@ -379,6 +399,7 @@ def real_ports(*, dry_run: bool, cfg: RunConfig) -> Ports:
             keep_awake=keep_awake,
             hibernate_if_idle=lambda: hibernate_if_idle(cfg.min_idle_minutes),
             candidate_profile=_candidate_profile,
+            indeed_cvs=prepare_indeed_cvs,
             applicant_answers=answers_mod.load_applicant_answers,
             ensure_chrome=ensure_chrome,
             ensure_claude_app=ensure_claude_app,
