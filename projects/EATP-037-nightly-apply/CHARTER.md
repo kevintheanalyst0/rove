@@ -126,6 +126,10 @@ Rove has no place to park vacancies that need Kevin (captcha, account, unknown q
     generic forms and required consents are never completed (rules 2, 6 and 14 of the playbook). Greenhouse and
     Lever stay with the server's auto-apply.
 
+15. **Leave Chrome clean** (owner, 2026-11-29): every session closes all the tabs of its group, including the blank
+    one it starts with, so no group is left behind. A half-filled form that asks to confirm leaving has that prompt
+    disabled on that page and is closed; unsent forms are never left open.
+
 ## Quota guard
 - Read usage from `GET https://api.anthropic.com/api/oauth/usage` with the token the
   local `claude` CLI already caches (same call Pulse makes; Notion's laptop page

@@ -755,7 +755,7 @@ def test_indeed_is_told_what_was_already_sent_and_terms_go_to_kevin(tmp_path):
     h.ports.indeed_cvs = lambda: CVS
     run_night(h.ports, RunConfig(indeed_max=1))
     assert "Data Analyst — Ya Enviada SA" in h.prompts[0]
-    assert "Pide aceptar términos" in h.prompts[0] and "ciérrala de forma forzada" in h.prompts[0]
+    assert "Pide aceptar términos" in h.prompts[0] and "el grupo debe desaparecer" in h.prompts[0]
 
 
 
