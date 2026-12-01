@@ -10,7 +10,7 @@ import subprocess
 import httpx
 import pytest
 
-from rove.nightly import answers, outcomes, pc, selector
+from rove.nightly import answers, outcomes, pc, prompt, selector
 from rove.nightly.client import RoveClient
 from rove.nightly.selector import Candidate
 from rove.nightly.skipped import SkipReason
@@ -345,3 +345,26 @@ def test_hibernate_is_skipped_while_claude_is_in_use(monkeypatch):
     monkeypatch.setattr(pc.subprocess, "run", lambda *a, **k: pytest.fail("must not run anything"))
     assert pc.hibernate_if_idle() is False
 
+
+
+@pytest.mark.parametrize(
+    "company,blocked",
+    [("ALTEN MÉXICO", True), ("Alten", True), ("IDS Comercial, S.A. de C.V.", True),
+     ("Altena Labs", False), ("IDS Technologies", False)],
+)
+def test_companies_kevin_blocked_are_never_picked(company: str, blocked: bool) -> None:
+    job = {"url": "https://www.occ.com.mx/empleo/oferta/1", "source": "occ", "title": "Analista de datos", "company": company}
+    inbox = {"buckets": {"hoy": [{"signature": "s", "scored": {"job": job, "grade": "A", "final_score": 90}}]}}
+    assert (selector.candidates_from_inbox(inbox) == []) is blocked
+
+
+def test_every_batch_prompt_forbids_the_blocked_companies() -> None:
+    assert "Alten" in prompt.RULES and "IDS Comercial" in prompt.RULES
+
+
+@pytest.mark.parametrize("ai_evaluated,picked", [(False, True), (True, False)])
+def test_a_low_grade_only_discards_a_vacancy_the_ai_really_evaluated(ai_evaluated: bool, picked: bool) -> None:
+    job = {"url": "https://www.occ.com.mx/empleo/oferta/1", "source": "occ", "title": "Analista", "company": "Acme"}
+    scored = {"job": job, "grade": "D", "final_score": 40, "ai_evaluated": ai_evaluated}
+    inbox = {"buckets": {"hoy": [{"signature": "s", "scored": scored}]}}
+    assert bool(selector.candidates_from_inbox(inbox)) is picked

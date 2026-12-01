@@ -29,6 +29,7 @@ REGLAS (no negociables):
 14. Si el formulario exige aceptar términos, una política de privacidad o cualquier consentimiento que tengas que marcar: no lo marques; salta con reason "other" y en "note" escribe "Pide aceptar términos" y de quién. Kevin lo decide.
 15. "pending" es solo para falta de tiempo o un error. Si falta un dato para contestar con verdad, usa "pending_question".
 16. Kevin no quiere alertas de empleo ni correos de ofertas: no actives ninguna y desmarca las casillas de avisos. Computrabajo guarda una alerta sola al confirmar la postulación ("Avísame si hay nuevas ofertas" / "Alerta guardada"): desmárcala y, antes de terminar, entra a https://candidato.mx.computrabajo.com/candidate/alerts y elimina todas (botón de eliminar y confirmar). Es la única excepción a la regla 9.
+17. Empresas prohibidas por Kevin: Alten (Alten México) e IDS Comercial. Nunca apliques ni envíes datos, aunque aparezcan con otro portal o variante del nombre: salta con reason "suspected_scam" y en "note" escribe "Empresa bloqueada por Kevin".
 """
 
 OUTPUT = """\

@@ -206,3 +206,20 @@ def test_sent_rejects_unsafe_links_and_foreign_origins(client):
     assert client.post("/nightly/sent", json={"url": "javascript:alert(1)"}).status_code == 422
     assert client.post("/nightly/sent", json={"url": URL}, headers={"Origin": "https://evil.test"}).status_code == 403
 
+
+
+def test_marking_one_of_his_as_done_also_takes_it_out_of_the_inbox(client, monkeypatch, tmp_path):
+    from datetime import UTC, datetime
+
+    from rove.inbox import store as inbox_store
+    from rove.models import Job, ScoredJob
+
+    for name in ("INBOX_FILE", "TRACKING_FILE", "APPLICATIONS_FILE"):
+        monkeypatch.setattr(config, name, tmp_path / f"{name.lower()}.jsonl")
+    job = Job(source="occ", source_job_id="a", signature="a", title="Analista", company="Acme",
+              description="x" * 250, url=URL)
+    inbox_store.append_run([ScoredJob(job=job, prefilter_score=50, prefilter_passed=True)], datetime.now(UTC))
+    entry = client.post("/nightly/skipped", json={"url": URL, "reason": "captcha"}).json()
+    assert client.get("/inbox").json()["buckets"]["hoy"][0]["state"] == "needs_you"
+    assert client.post(f"/nightly/skipped/{entry['id']}/done").status_code == 200
+    assert client.get("/inbox").json()["total"] == 0

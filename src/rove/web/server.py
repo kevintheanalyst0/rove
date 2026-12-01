@@ -55,7 +55,9 @@ from rove.eval.labels import BadReason, Label
 from rove.events import EventBus, ProgressEvent
 from rove.events import bus as default_bus
 from rove.inbox import store as inbox_store
+from rove.inbox import triage as inbox_triage
 from rove.nightly import questions as nightly_questions
+from rove.nightly import selector as nightly_selector
 from rove.nightly import sent as nightly_sent
 from rove.nightly import settings as nightly_settings
 from rove.nightly import skipped as nightly_skipped
@@ -493,9 +495,14 @@ def create_app(
         applied or dismissed yet, grouped by the day he first saw it — in
         HIS timezone (`config.KEVIN_TIMEZONE`), not the server's UTC clock,
         so "Hoy" means his today. Best-score-first within each bucket
-        (north star: quality over volume, README.md)."""
+        (north star: quality over volume, README.md).
+
+        Each entry carries its `state` (`inbox/triage.py`): only `needs_you`
+        is Kevin's; `queued` waits for the automation, and `discard` leaves at
+        the end of the next run."""
         resolved = set(tracking_store.latest_actions().keys())
         entries = inbox_store.open_entries(resolved)
+        states = inbox_triage.classify(entries)
         buckets: dict[str, list[dict[str, Any]]] = {
             "hoy": [], "ayer": [], "esta_semana": [], "mas_viejo": [],
         }
@@ -504,6 +511,7 @@ def create_app(
                 {
                     "signature": entry.signature,
                     "first_seen_at": entry.first_seen_at.isoformat(),
+                    "state": states[entry.signature].value,
                     "scored": entry.scored.model_dump(mode="json"),
                 }
             )
@@ -586,6 +594,12 @@ def create_app(
         entry = nightly_skipped.resolve(entry_id)
         if entry is None:
             raise HTTPException(status_code=404, detail="unknown skipped entry")
+        # Handled by Kevin: it must leave the inbox too, or the next run would try it again.
+        resolved = set(tracking_store.latest_actions())
+        for open_entry in inbox_store.open_entries(resolved):
+            url = nightly_selector.clean_url(open_entry.scored.job.url or "")
+            if open_entry.signature == entry.signature or url == nightly_selector.clean_url(entry.url):
+                tracking_store.record_action(open_entry.signature, TrackingAction.DISMISSED)
         return JSONResponse(entry.model_dump(mode="json"))
 
     @app.get("/nightly/sent")

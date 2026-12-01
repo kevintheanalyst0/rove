@@ -55,6 +55,7 @@ from rove.events import bus as default_bus
 from rove.health.check import classify_source, record_yields, yield_baseline
 from rove.history import store as history_store
 from rove.inbox import store as inbox_store
+from rove.inbox import triage as inbox_triage
 from rove.models import Job, RunResult, RunStatus, ScoredJob, SourceHealth
 from rove.profile import Profile, load_profile
 from rove.quality.cache import SignatureCache
@@ -552,6 +553,15 @@ def _prepare_applications(profile: Profile, router: AiRouter, event_bus: EventBu
     )
 
 
+def _discard_unfit() -> None:
+    """After auto-apply prep: whatever nothing will ever apply to leaves the inbox
+    (`inbox/triage.py`). A failure here never undoes a run that already succeeded."""
+    try:
+        logger.info("inbox triage: %d vacancies discarded", inbox_triage.discard_unfit())
+    except Exception:
+        logger.exception("inbox triage failed; nothing was lost, the next run retries")
+
+
 def _with_ai_cap(criteria: Criteria, ai_cap: int | None) -> Criteria:
     if ai_cap is None:
         return criteria
@@ -615,6 +625,7 @@ def run(
             ranked, source_health, checkpoint.counts, checkpoint.funnel, run_started_at, cache, event_bus
         )
         _prepare_applications(profile, router, event_bus)
+        _discard_unfit()
         return result
     except cancellation.RunCancelled:
         # Kevin's own "Pausar"/"Cancelar" click, not a failure — logged

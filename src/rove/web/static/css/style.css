@@ -460,6 +460,10 @@ body[data-state="results"] #runnerCard { display: none; }
   margin: 8px 0 -4px;
 }
 .inbox-bucket-header:first-child { margin-top: 0; }
+.inbox-queued {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font: 500 13px/1.4 var(--font); color: var(--text-2); margin-top: 8px;
+}
 
 .job-title {
   margin: 0; font: 600 18px/1.35 var(--font); color: var(--text); letter-spacing: -0.01em;

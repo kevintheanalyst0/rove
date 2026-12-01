@@ -8,7 +8,7 @@ text the page showed), anything the model forgot to report becomes `pending`
 
 `record_outcomes` then writes them to Rove — Claude never marks vacancies
 itself (charter rule 9): `applied` -> /track applied; reasons that can never
-work (offer gone, residence requirement, probable scam) -> /track dismissed;
+work (offer gone, residence requirement, probable scam, not qualified) -> /track dismissed;
 reasons that need Kevin (captcha, account, CURP...) -> his skipped list;
 an unanswerable question -> his questions list.
 """
@@ -137,8 +137,12 @@ def record_outcomes(
                                 source=candidate.source, answers=outcome.answers)
             elif outcome.status == "pending":
                 recorded.pending.append(outcome)
-            elif outcome.reason in NEVER_WORKS:
+            elif outcome.reason in NEVER_WORKS or outcome.reason == SkipReason.NOT_QUALIFIED:
+                # Nothing Kevin can do about these: they leave the inbox without reaching him.
                 client.track(candidate.signature, "dismissed")
+                if outcome.reason == SkipReason.NOT_QUALIFIED:
+                    recorded.not_qualified.append(outcome)
+                    continue
                 recorded.dismissed.append(outcome)
             elif outcome.reason == SkipReason.PENDING_QUESTION:
                 client.add_question(
@@ -147,11 +151,6 @@ def record_outcomes(
                     {"url": candidate.url, "title": candidate.title, "company": candidate.company},
                 )
                 recorded.questions.append(outcome)
-            elif outcome.reason == SkipReason.NOT_QUALIFIED:
-                # Kevin reviews these. Sent as "other" so the deployed web app accepts it without an update.
-                fields["note"] = f"Pide algo que no tienes: {outcome.note}"[:500]
-                client.add_skipped(candidate.url, SkipReason.OTHER.value, **fields)
-                recorded.not_qualified.append(outcome)
             else:
                 client.add_skipped(candidate.url, (outcome.reason or SkipReason.OTHER).value, **fields)
                 recorded.for_kevin.append(outcome)

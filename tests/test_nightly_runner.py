@@ -644,18 +644,19 @@ def test_a_rate_limit_halfway_stops_a_normal_night(tmp_path):
 # ------------------------------------------ judged on the full description ---
 
 
-def test_a_vacancy_kevin_is_not_qualified_for_goes_to_his_list_with_the_reason(tmp_path):
+def test_a_vacancy_kevin_is_not_qualified_for_leaves_the_inbox_without_reaching_him(tmp_path):
     def claude(text, _n):
         url = next(line.strip() for line in text.splitlines() if line.strip().startswith("https://jobs.test/"))
         outcome = {"url": url, "status": "skipped", "reason": "not_qualified", "note": "pide 5 años de .NET"}
         return ClaudeResult(ok=True, text=json.dumps({"outcomes": [outcome]}))
 
     rove = FakeRove(jobs=["a"])
-    sent = []
+    listed, tracked = [], []
     h = Harness(tmp_path, rove, quotas=[OK_QUOTA], claude=claude)
-    h.ports.client.add_skipped = lambda url, reason, **fields: sent.append((reason, fields["note"]))
+    h.ports.client.add_skipped = lambda url, reason, **fields: listed.append(url)
+    h.ports.client.track = lambda signature, action: tracked.append(action)
     report = run_night(h.ports)
-    assert sent == [("other", "Pide algo que no tienes: pide 5 años de .NET")]
+    assert listed == [] and tracked == ["dismissed"] and report.dismissed == 0
     assert report.not_qualified == 1 and report.for_kevin == 0 and "algo que no tienes" in report.summary
 
 

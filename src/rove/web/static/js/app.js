@@ -92,7 +92,9 @@ let notices = {};
 // or dismisses it, /inbox stops returning it at all.
 const BUCKET_ORDER = ["hoy", "ayer", "esta_semana", "mas_viejo"];
 const BUCKET_LABELS = { hoy: "Hoy", ayer: "Ayer", esta_semana: "Esta semana", mas_viejo: "Más viejo" };
-let allJobs = [];
+let allJobs = []; // only what needs Kevin's own hand (`state: needs_you`)
+let queuedJobs = []; // waiting for the automation: shown apart, folded
+let showQueued = false;
 // Last run's /results payload, kept only for the sidebar's "last run"
 // diagnostics line — re-used by trackAction so re-rendering the sidebar
 // after a mark doesn't need a fresh network round-trip.
@@ -362,7 +364,7 @@ wireDropdownSelection(
 );
 
 function populateSourceDropdown() {
-  const sources = [...new Set(allJobs.map((entry) => entry.scored.job.source))].sort();
+  const sources = [...new Set([...allJobs, ...queuedJobs].map((entry) => entry.scored.job.source))].sort();
   const menu = document.getElementById("sourceDropdownMenu");
   const label = document.getElementById("sourceDropdownLabel");
   menu.innerHTML = ['<button class="dropdown-item active" type="button" data-value="">Todas las fuentes</button>']
@@ -469,7 +471,7 @@ function renderResultsMeta(inboxData, result) {
   // hasn't caught up on yet. The last-run timestamp is still useful context
   // (when did this last refresh), so it stays as a secondary detail.
   const total = (inboxData && inboxData.total) || 0;
-  const parts = [`${total} pendiente${total === 1 ? "" : "s"}`];
+  const parts = [total === 0 ? "Nada pendiente para ti" : `${total} requiere${total === 1 ? "" : "n"} tu intervención`];
   const when = result && formatDateTime(result.finished_at);
   if (when) parts.push(`última corrida: ${when}`);
   resultsMeta.textContent = parts.join(" · ");
@@ -478,17 +480,14 @@ function renderResultsMeta(inboxData, result) {
 function applyFiltersAndRender() {
   const search = searchInput.value.trim().toLowerCase();
 
-  const visible = allJobs.filter(({ scored }) => {
+  const matches = ({ scored }) => {
     const job = scored.job;
     if (filters.grade && scored.grade !== filters.grade) return false;
-    // D is hidden unless Kevin explicitly picks it from the grade dropdown —
-    // by definition a "bad match" grade, not worth cluttering the default
-    // view with (EATP-020, Kevin's call).
-    if (!filters.grade && scored.grade === "D") return false;
     if (filters.source && job.source !== filters.source) return false;
     if (search && !`${job.title} ${job.company}`.toLowerCase().includes(search)) return false;
     return true;
-  });
+  };
+  const visible = allJobs.filter(matches);
 
   // EATP-031: section header per day-bucket (Hoy/Ayer/...), best-score-first
   // within each — /inbox already returns entries in that order.
@@ -496,17 +495,25 @@ function applyFiltersAndRender() {
     const items = visible.filter((entry) => entry.bucket === bucket);
     if (items.length === 0) return "";
     return `<h2 class="inbox-bucket-header">${BUCKET_LABELS[bucket]}</h2>` + items.map(renderCard).join("");
-  }).join("");
+  }).join("") + renderQueued(queuedJobs.filter(matches));
   resultsEmpty.hidden = visible.length > 0;
   resultsEmpty.textContent = allJobs.length === 0
-    ? "Todavía no hay vacantes para mostrar."
+    ? "Nada pendiente para ti."
     : "Ninguna vacante coincide con estos filtros.";
+}
+
+function renderQueued(items) {
+  if (items.length === 0) return "";
+  const label = showQueued ? "Ocultar" : "Ver";
+  return `<div class="inbox-queued"><span>${items.length} en cola: Rove las intenta solo</span>
+    <button type="button" class="eval-chip" data-toggle-queued>${label}</button></div>`
+    + (showQueued ? items.map(renderCard).join("") : "");
 }
 
 // ---- detail modal ----
 
 function findJobEntry(signature) {
-  return allJobs.find((entry) => entry.scored.job.signature === signature);
+  return [...allJobs, ...queuedJobs].find((entry) => entry.scored.job.signature === signature);
 }
 
 function renderEvalBlock(evalLabel) {
@@ -879,6 +886,11 @@ async function refreshNightlyBadge() {
 }
 
 resultsGrid.addEventListener("click", (event) => {
+  if (event.target.closest("[data-toggle-queued]")) {
+    showQueued = !showQueued;
+    applyFiltersAndRender();
+    return;
+  }
   const card = event.target.closest(".job-card");
   if (!card) return;
   openModal(card.dataset.signature);
@@ -925,6 +937,15 @@ modalBody.addEventListener("click", (event) => {
 overlay.addEventListener("click", (event) => { if (event.target === overlay) closeModal(); });
 document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeModal(); });
 
+function dropJob(signature) {
+  const keep = (entry) => entry.scored.job.signature !== signature;
+  allJobs = allJobs.filter(keep);
+  queuedJobs = queuedJobs.filter(keep);
+  applyFiltersAndRender();
+  renderResultsMeta({ total: allJobs.length }, lastResult);
+  renderSidebar(allJobs, lastResult);
+}
+
 async function trackAction(signature, action) {
   // EATP-031: once Kevin applies or dismisses a job, /inbox stops returning
   // it entirely — so it drops out of the list here too, optimistically, and
@@ -932,10 +953,7 @@ async function trackAction(signature, action) {
   // total/grade breakdown is derived from this same allJobs array, so it
   // has to be re-rendered here too — otherwise it goes stale the moment a
   // job disappears from the grid below it.
-  allJobs = allJobs.filter((entry) => entry.scored.job.signature !== signature);
-  applyFiltersAndRender();
-  renderResultsMeta({ total: allJobs.length }, lastResult);
-  renderSidebar(allJobs, lastResult);
+  dropJob(signature);
   closeModal();
   await fetch("/track", {
     method: "POST",
@@ -957,10 +975,7 @@ async function sendApplication(signature, button) {
     if (data.result === "submitted") {
       // Mirrors trackAction: apply/submit.py marks it "applied" server-side
       // on success, so /inbox stops returning it — drop it here too.
-      allJobs = allJobs.filter((entry) => entry.scored.job.signature !== signature);
-      applyFiltersAndRender();
-      renderResultsMeta({ total: allJobs.length }, lastResult);
-      renderSidebar(allJobs, lastResult);
+      dropJob(signature);
       closeModal();
       return;
     }
@@ -1009,8 +1024,9 @@ async function loadInbox() {
   lastResult = result;
   const buckets = inboxData.buckets || {};
 
-  allJobs = BUCKET_ORDER.flatMap((bucket) =>
+  const open = BUCKET_ORDER.flatMap((bucket) =>
     (buckets[bucket] || []).map((item) => ({
+      state: item.state,
       scored: item.scored,
       bucket,
       evalLabel: evalLabels[item.signature] || null,
@@ -1018,8 +1034,11 @@ async function loadInbox() {
     }))
   );
 
+  allJobs = open.filter((entry) => entry.state === "needs_you");
+  queuedJobs = open.filter((entry) => entry.state === "queued");
+
   populateSourceDropdown();
-  renderResultsMeta(inboxData, result);
+  renderResultsMeta({ total: allJobs.length }, result);
   renderSidebar(allJobs, result);
   applyFiltersAndRender();
 }

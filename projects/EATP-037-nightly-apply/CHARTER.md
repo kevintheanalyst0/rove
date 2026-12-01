@@ -92,6 +92,8 @@ Rove has no place to park vacancies that need Kevin (captcha, account, unknown q
    contracts are fine, admin/procurement/logistics/data roles are all fair game.
 7. **Skip companies that mass-post dozens of vacancies** (Kevin's rule: usually
    data-harvesting traps).
+   Alten (Alten México) and IDS Comercial are blocked by name (Kevin, 2026-12-01): in the inbox by code
+   (`selector.BLOCKED_COMPANY`), on Indeed by prompt rule 17.
 8. **A vacancy counts as applied only after the confirmation page is seen.** Never
    submit a half-filled form. On resume, check the store first so nothing is sent twice.
 9. **Mark every handled vacancy in Rove** (`POST /track` with `applied` or `dismissed`, signature taken
@@ -440,3 +442,11 @@ Not estimated yet. Expect several sessions: spikes, then Rove side, then the PC 
   still stands: ask for the minimum and leave sensitive fields to him.
 - Still open: whether the answers file should also be readable from the VM (where Rove's review
   lists will live) or only from the PC runner.
+
+## Inbox holds only what needs Kevin (2026-12-01)
+
+`inbox/triage.py` labels every open entry `needs_you` (captcha, account, consent, open question),
+`queued` (server auto-apply or this run can still try it) or `discard`. The daily run dismisses the
+`discard` ones; the dashboard shows `needs_you` and folds `queued` apart. Vacancies the AI never
+evaluated are no longer treated as low grade: a batch reads them. `not_qualified` now leaves the
+inbox without reaching Kevin's list, and "Ya la hice" also removes the inbox entry.

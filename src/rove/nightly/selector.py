@@ -32,6 +32,10 @@ EXCLUDED_TITLE = re.compile(
     re.IGNORECASE,
 )
 
+# Companies Kevin ordered never to apply to (2026-12-01): dozens of postings for months, which they
+# suspect is data harvesting. Rule 17 of the prompt covers Indeed, where Rove does not pick.
+BLOCKED_COMPANY = re.compile(r"\balten\b|\bids\s+comercial\b", re.IGNORECASE)
+
 
 @dataclass(frozen=True)
 class Candidate:
@@ -53,8 +57,22 @@ def clean_url(url: str) -> str:
     return urlunsplit((parts.scheme, parts.netloc, parts.path, query, ""))
 
 
-def _company_key(company: str) -> str:
+PLACEHOLDER_COMPANIES = frozenset({"", "unknown", "confidencial", "empresa confidencial"})
+
+
+def company_key(company: str) -> str:
     return re.sub(r"\s+", " ", (company or "").strip().casefold())
+
+
+def worth_reading(grade: str | None, ai_evaluated: bool, limit: int = GRADE_RANK[MIN_GRADE]) -> bool:
+    """A low grade only counts when the AI gave it: a vacancy Rove never evaluated (it fell outside
+    the daily AI cap) carries a D by default, so the batch reads the posting and judges it."""
+    return not ai_evaluated or GRADE_RANK.get(grade or "", 99) <= limit
+
+
+def is_mass_poster(company_key: str, postings: int, threshold: int = MASS_POSTER_THRESHOLD) -> bool:
+    """Placeholder names lump unrelated employers together, so they never count as one poster."""
+    return company_key not in PLACEHOLDER_COMPANIES and postings >= threshold
 
 
 def candidates_from_inbox(
@@ -68,7 +86,7 @@ def candidates_from_inbox(
 ) -> list[Candidate]:
     """Eligible vacancies, best first (retries, then signed-in portals, then score, then freshest)."""
     items = [item for bucket in inbox.get("buckets", {}).values() for item in bucket]
-    per_company = Counter(_company_key(item["scored"]["job"].get("company", "")) for item in items)
+    per_company = Counter(company_key(item["scored"]["job"].get("company", "")) for item in items)
     limit = GRADE_RANK[min_grade]
     retry_rank = {url: index for index, url in enumerate(retry_urls)}
 
@@ -80,12 +98,14 @@ def candidates_from_inbox(
         url = clean_url(job.get("url") or "")
         if job.get("source") not in sources or not url or url in exclude_urls or url in seen_urls:
             continue
+        if BLOCKED_COMPANY.search(job.get("company") or ""):
+            continue
         if EXCLUDED_TITLE.search(job.get("title", "")):
             continue
-        if GRADE_RANK.get(scored.get("grade"), 99) > limit:
+        if not worth_reading(scored.get("grade"), scored.get("ai_evaluated", True), limit):
             continue
-        company = _company_key(job.get("company", ""))
-        if company and per_company[company] >= mass_threshold:
+        company = company_key(job.get("company", ""))
+        if is_mass_poster(company, per_company[company], mass_threshold):
             continue
         seen_urls.add(url)
         picked.append(

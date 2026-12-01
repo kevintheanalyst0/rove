@@ -355,7 +355,7 @@ def _load_profile() -> dict[str, Any]:
         return {}
 
 
-CV_DIR = Path(os.getenv("ROVE_CV_DIR", "/mnt/d/Descargas/CV´s/nuevo-data"))
+CV_DIR = Path(os.getenv("ROVE_CV_DIR", "/mnt/d/Descargas/CV´s/nuevo-data/corregido"))
 CV_FILES = {"es": "Kevin_Castillo_CV_Analista_de_Datos.pdf", "en": "Kevin_Castillo_CV_Data_Analyst.pdf"}
 
 

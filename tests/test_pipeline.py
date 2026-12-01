@@ -46,6 +46,9 @@ def _isolated_data_dir(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "HISTORY_DIR", tmp_path / "history")
     monkeypatch.setattr(config, "TRACKING_FILE", tmp_path / "tracking.jsonl")
     monkeypatch.setattr(config, "INBOX_FILE", tmp_path / "inbox.jsonl")
+    monkeypatch.setattr(config, "NIGHTLY_SKIPPED_FILE", tmp_path / "nightly_skipped_file.jsonl")
+    monkeypatch.setattr(config, "NIGHTLY_QUESTIONS_FILE", tmp_path / "nightly_questions_file.jsonl")
+    monkeypatch.setattr(config, "APPLICATIONS_FILE", tmp_path / "applications_file.jsonl")
     monkeypatch.setattr(config, "AI_BATCH_SIZE", 1)
 
 

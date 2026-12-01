@@ -29,6 +29,8 @@ def _isolated_files(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "INBOX_FILE", tmp_path / "inbox.jsonl")
     monkeypatch.setattr(config, "TRACKING_FILE", tmp_path / "tracking.jsonl")
     monkeypatch.setattr(config, "APPLICATIONS_FILE", tmp_path / "applications.jsonl")
+    monkeypatch.setattr(config, "NIGHTLY_SKIPPED_FILE", tmp_path / "nightly_skipped_file.jsonl")
+    monkeypatch.setattr(config, "NIGHTLY_QUESTIONS_FILE", tmp_path / "nightly_questions_file.jsonl")
     monkeypatch.setattr(config, "AUTO_APPLY_ENABLED", False)
     cancellation.reset()
     yield
