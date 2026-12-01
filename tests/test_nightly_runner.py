@@ -794,3 +794,24 @@ def test_remote_boards_are_left_alone_without_the_cv_files_or_contact(tmp_path):
     h = Harness(tmp_path, FakeRove(jobs=[job]), quotas=[OK_QUOTA], claude=_all_applied)
     h.ports.indeed_cvs = lambda: CVS
     assert run_night(h.ports, RunConfig(indeed_max=0)).status == "nothing_to_do" and not h.prompts
+
+
+@pytest.mark.parametrize("text,blocked", [
+    ('Tres búsquedas pidieron verificación. {"search_blocked": true, "outcomes": []}', True),
+    ('No apareció ningún captcha. {"search_blocked": false, "outcomes": []}', False),
+    ('Indeed mostró una verificación anti-robot de Cloudflare. {"outcomes": []}', True),
+    ('Revisé todo y nada encajaba. {"outcomes": []}', False),
+])
+def test_an_indeed_block_is_detected_even_when_no_vacancy_was_seen(text, blocked):
+    assert indeed.blocked_by_captcha(text) is blocked
+
+
+def test_the_summary_tells_the_owner_when_indeed_blocked_every_search(tmp_path):
+    def claude(_text, _n):
+        return ClaudeResult(ok=True, text=json.dumps({"search_blocked": True, "outcomes": []}))
+
+    h = Harness(tmp_path, FakeRove(jobs=[]), quotas=[OK_QUOTA], claude=claude)
+    h.ports.indeed_cvs = lambda: CVS
+    report = run_night(h.ports, RunConfig(indeed_max=5))
+    assert len(h.prompts) == 1 and '"search_blocked"' in h.prompts[0]
+    assert "verificación anti-robot" in report.summary

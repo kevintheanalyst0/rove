@@ -12,6 +12,7 @@ Anything not reported as finished is simply not remembered and may be tried anot
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -47,6 +48,9 @@ QUERIES = (
     "sql",
     "analista de inventarios",
 )
+ANTI_ROBOT_WORDS = re.compile(
+    r"cloudflare|captcha|anti-?robot|security check|verificaci[oó]n (adicional|de seguridad)", re.IGNORECASE
+)
 EXCLUDED = "call center o atención a clientes, soporte, ventas, mercadotecnia, contabilidad o nómina, recursos humanos o reclutamiento"
 
 
@@ -67,13 +71,22 @@ def _entries(text: str) -> list[Any]:
 
 
 def blocked_by_captcha(text: str) -> bool:
-    """A captcha reported against something that is not a posting (a search page, the site itself): Indeed
-    could not be used at all. Those entries are dropped by `parse_result`, so they must be detected here."""
-    return any(
+    """An anti-robot check kept the session from searching or using Indeed. The session says so in
+    `search_blocked` (it may have seen no vacancy at all, so there is no entry to carry it), or
+    reports a captcha against something that is not a posting; `parse_result` drops those, so they
+    are detected here. A captcha on one posting is not a block: it goes to Kevin's list.
+
+    If the session left the flag out and reported nothing, its own words decide."""
+    data = extract_json(text or "")
+    flag = data.get("search_blocked") if isinstance(data, dict) else None
+    entries = _entries(text)
+    if flag is True or any(
         isinstance(raw, dict) and raw.get("reason") == SkipReason.CAPTCHA.value
         and canonical_url(str(raw.get("url", ""))) is None
-        for raw in _entries(text)
-    )
+        for raw in entries
+    ):
+        return True
+    return flag is None and not entries and bool(ANTI_ROBOT_WORDS.search(text or ""))
 
 
 def load_history(path: Path) -> set[str]:
@@ -117,8 +130,9 @@ No actives alertas por correo ni aceptes ofertas adicionales de Indeed.
 
 {answers_text}
 
-FORMATO DE RESPUESTA: al final, un solo bloque ```json con una entrada por cada vacante que intentaste:
-{{"outcomes": [
+FORMATO DE RESPUESTA: al final, un solo bloque ```json con una entrada por cada vacante que intentaste.
+"search_blocked" es obligatorio: true si una verificación anti-robot te impidió ver alguna búsqueda o usar Indeed (aunque no hayas visto ninguna vacante), false si no. Un captcha en una sola vacante no cuenta: va en su entrada.
+{{"search_blocked": false, "outcomes": [
   {{"url": "https://mx.indeed.com/viewjob?jk=<id>", "title": "<puesto>", "company": "<empresa>", "status": "applied", "evidence": "<texto de la confirmación>", "answers": "<pregunta -> respuesta, separadas por |; y el CV adjuntado>"}},
   {{"url": "...", "title": "...", "company": "...", "status": "skipped", "reason": "<captcha|account_required|government_id|pending_question|employment_question|suspected_scam|residence_requirement|offer_gone|not_qualified|other>", "question": "<solo si pending_question>", "language": "es|en", "note": "<una frase>"}},
   {{"url": "...", "title": "...", "company": "...", "status": "pending", "note": "<por qué no la terminaste>"}}
