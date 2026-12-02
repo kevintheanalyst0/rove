@@ -8,7 +8,8 @@
    (explicit C1/C2/native/bilingual) rejects here; `INDETERMINATE` (ambiguous
    phrasing, EATP-028/P27) is kept and flagged downstream instead.
 3. The remote hard-gate (ADR-002) — `remote_status` must be `remote`.
-4. Staleness — `days_old` beyond `config.MAX_DAYS_OLD`.
+4. Hiring location — a location field that leaves Mexico out ("Remote, United
+   States"), then staleness — `days_old` beyond `config.MAX_DAYS_OLD`.
 5. Cross-source fuzzy dedup (EATP-010, `quality/dedup.py`) — a repost from a
    second source within this same run.
 6. The content-signature cache (EATP-010, `quality/cache.py`, ADR-001) — a
@@ -76,6 +77,9 @@ def _check_job(job: Job) -> tuple[Job, str | None]:
     )
     if remote_status != RemoteStatus.REMOTE:
         return job, f"not_remote:{remote_status.value}"
+
+    if criteria.location_excludes_mexico(job.source, job.location_raw):
+        return job, "location_excludes_mexico"
 
     if job.days_old > config.MAX_DAYS_OLD:
         return job, "stale"

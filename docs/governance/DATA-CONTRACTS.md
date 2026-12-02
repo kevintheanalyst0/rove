@@ -79,7 +79,7 @@ number, so it can never look contradictory.
 | `status` | enum | `running` \| `success` \| `paused` \| `error` |
 | `message` | str | human-readable |
 | `counts` | dict | collected / gated / prefiltered / ai_evaluated / shown |
-| `funnel` | dict[str, dict[str, int]] | EATP-028/P28: `{source: {rejection_reason: count}}` — the per-source breakdown of every `quality/filters.py::gate()` rejection reason (`advanced_english_required`, `not_remote:hybrid`, `stale`, `duplicate_within_run`, `cached_recently`, `dismissed_by_kevin`, `excluded_title_or_company`), so a quiet run can be told apart from a stage/source quietly filtering a lot |
+| `funnel` | dict[str, dict[str, int]] | EATP-028/P28: `{source: {rejection_reason: count}}` — the per-source breakdown of every `quality/filters.py::gate()` rejection reason (`advanced_english_required`, `not_remote:hybrid`, `stale`, `duplicate_within_run`, `cached_recently`, `dismissed_by_kevin`, `excluded_title_or_company`, `location_excludes_mexico`), so a quiet run can be told apart from a stage/source quietly filtering a lot |
 | `source_health` | list[SourceHealth] | ADR-008: per-source `ok\|low\|zero\|error` + reason, from `health/check.py` (EATP-011) |
 | `jobs` | list[ScoredJob] | ranked, best first |
 | `ai_usage` | dict | provider → calls made (quota visibility) |

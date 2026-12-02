@@ -249,3 +249,29 @@ def classify_remote(text: str, criteria: Criteria | None = None) -> RemoteStatus
     callers (including this module's own tests) use.
     """
     return classify_remote_with_evidence(text, criteria)[0]
+
+
+# ---------------------------------------------------------------------------
+# Hiring location (2026-12-02): "remote, but only if you live in the US".
+# ---------------------------------------------------------------------------
+
+_OPEN_TO_MEXICO = re.compile(
+    r"m[eé]xico(?<!new mexico)|latam|latin america|latinoam|americas|north america|worldwide|anywhere|global",
+    re.IGNORECASE,
+)
+_FOREIGN_PLACE = re.compile(
+    r"united states|\busa?\b|\bu\.s\.|canada|toronto|texas|united kingdom|\buk\b|"
+    r"\bindia\b|philippines|asia only|argentina",
+    re.IGNORECASE,
+)
+
+
+def location_excludes_mexico(source: str, location_raw: str) -> bool:
+    """True only when the posting's own location field leaves Mexico out.
+
+    Lenient on purpose: an empty or unrecognised location is kept. Himalayas publishes the
+    full list of countries it hires in, so there a list without Mexico is enough.
+    """
+    if not location_raw.strip() or _OPEN_TO_MEXICO.search(location_raw):
+        return False
+    return source == "himalayas" or bool(_FOREIGN_PLACE.search(location_raw))

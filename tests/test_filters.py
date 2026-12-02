@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from rove import config
 from rove.models import EnglishRequirement, Job, RemoteStatus
 from rove.quality.cache import SignatureCache
@@ -310,3 +312,47 @@ def test_gate_keeps_a_signature_not_dismissed():
 
     assert result.rejected == []
     assert result.kept[0].source_job_id == job.source_job_id
+
+
+# ---------------------------------------------------------------------------
+# Hiring location: remote, but not for someone living in Mexico
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("source", "location"),
+    [
+        ("greenhouse", "Remote, United States"),
+        ("greenhouse", "Remote - USA"),
+        ("greenhouse", "Remote, Canada; Remote, US"),
+        ("greenhouse", "San Francisco, CA or Remote (U.S.)"),
+        ("greenhouse", "Bangalore, India"),
+        ("wwr", "USA Only"),
+        ("remoteok", "UK Only"),
+        ("himalayas", "Germany, Spain, United States"),
+    ],
+)
+def test_location_that_leaves_mexico_out_is_rejected(source, location):
+    result = gate([_job(source=source, location_raw=location)])
+
+    assert result.rejected[0][1] == "location_excludes_mexico"
+
+
+@pytest.mark.parametrize(
+    ("source", "location"),
+    [
+        ("weremoto", ""),
+        ("greenhouse", "Remote, Mexico; Remote, US"),
+        ("wwr", "Latin America Only"),
+        ("wwr", "North America Only"),
+        ("wwr", "Anywhere in the World"),
+        ("remotive", "Worldwide"),
+        ("himalayas", "Argentina, Mexico, Peru"),
+        ("computrabajo", "Morelia, Michoacán"),
+        ("greenhouse", "Remote"),
+    ],
+)
+def test_location_open_to_mexico_or_unclear_is_kept(source, location):
+    result = gate([_job(source=source, location_raw=location)])
+
+    assert len(result.kept) == 1
